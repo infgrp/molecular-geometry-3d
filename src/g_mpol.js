@@ -1,7 +1,9 @@
 
 // ═════════════════════════ ⑤ 분자의 극성 ═════════════════════════
 const NM = {};
-const KD = 2.0;   // 전기 음성도 차 1 → 화살표 길이
+const KD = 2.2;   // 전기 음성도 차 1 → 화살표 길이
+// 한 쌍 안에서는 같은 비율. 차가 작은 쌍(C–Cl, C–H)은 화살표가 원자에 묻히지 않게 조금 키운다
+const kdOf = (si) => { let mx = 0; MPAIR[si].forEach((P) => { const sp = P.sp(), ec = ELM[sp.atoms[0].s].en; sp.bonds.forEach((b) => { mx = Math.max(mx, Math.abs(ELM[sp.atoms[b.b].s].en - ec)); }); }); return Math.max(KD, 1.6 / mx); };
 const tet = (cs, up, low) => central(cs, [{ s: up, d: v3(0, 1, 0) }, ...[90, 210, 330].map((p) => ({ s: low, d: sph(TET, p) }))]);
 const MPAIR = [
   [{ f: "CO₂", sp: () => central("C", [{ s: "O", d: v3(-1, 0, 0), o: 2 }, { s: "O", d: v3(1, 0, 0), o: 2 }]) }, { f: "H₂O", sp: () => central("O", [{ s: "H", d: H2O_B[0] }, { s: "H", d: H2O_B[1] }], [{ d: LP_F }, { d: LP_B }]) }],
@@ -32,7 +34,7 @@ function buildMpol() {
   });
   // 전기장
   NM.fld = new B.TransformNode("fld", scene);
-  NM.pl = [-1, 1].map((s) => { const mat = own("pl" + s, s < 0 ? "#ff6b6b" : "#6bb8ff", 0.08); const m = box(0.35, 10, 7, v3(9.8 * s, 0, 0), mat, INFO.plate); m.parent = NM.fld; return { m, mat }; });
+  NM.pl = [-1, 1].map((s) => { const mat = keep(own("pl" + s, s < 0 ? "#ff6b6b" : "#6bb8ff", 0.08)); const m = box(0.35, 10, 7, v3(9.8 * s, 0, 0), mat, INFO.plate); m.parent = NM.fld; return { m, mat }; });
   NM.sg = []; [-1, 1].forEach((s) => [-3, 0, 3].forEach((y) => { const p = B.MeshBuilder.CreatePlane("sg", { size: 1.1 }, scene); p.material = signMat(s < 0 ? "+" : "−", s < 0 ? "#ff8a8a" : "#8ac8ff"); p.position.set(9.8 * s - 0.4 * s, y, -3.6); p.isPickable = false; noGlow(p); p.parent = NM.fld; NM.sg.push(p); }));
   NM.fl = [-3, 0, 3].flatMap((y) => [-1.8, 1.8].map((z) => { const m = cyl(0.06, 19, v3(0, y, z), emat("#7fe7ff", 0.35), null, { rz: Math.PI / 2, tess: 8 }); m.parent = NM.fld; return m; }));
   NM.O = new Dyn(sphereM(24), NW, "#ffffff", INFO.water, atomMat("O")); NM.H = new Dyn(sphereM(18), NW * 2, "#ffffff", INFO.water, atomMat("H"));
@@ -63,14 +65,16 @@ function updMpol(t, dt) {
   [NM.O, NM.H].forEach((d) => d.m.setEnabled(NM.mode === 1)); NM.str.forEach((s) => s.d.m.setEnabled(NM.mode === 2));
   if (NM.mode === 0) {
     const tau = t - ST_M[si].t0, w = smooth(1, 2.2, tau), mv = smooth(3, 5.2, tau), r = smooth(5.6, 6.8, tau); NM.mv = mv; NM.r = r;
+    const kd = kdOf(si);
     NM.side.forEach((o, k) => {
       const P = MPAIR[si][k], sp = P.sp(); o.mv.set(sp, 1 - 0.6 * mv);
       if (o.tF.el.textContent !== P.f) o.tF.el.textContent = P.f;
       o.sym.forEach((tg, j) => { const a = sp.atoms[j]; const s = a ? a.s : ""; if (tg.el.textContent !== s) tg.el.textContent = s; });
       const C = o.mv.world(V.Zero()), ec = ELM[sp.atoms[0].s].en; let cum = new V();
       sp.bonds.forEach((b, j) => {
-        const l = sp.atoms[b.b], dir = l.p.normalizeToNew(), v = dir.scale((ELM[l.s].en - ec) * KD), Lw = o.mv.world(l.p);
-        const mid = V.Center(C, Lw).add(perpView(dir).scale(0.7)), a0 = mid.subtract(v.scale(0.5)), a1 = C.add(cum).add(perpView(dir).scale(0.12 * j));
+        const l = sp.atoms[b.b], dir = l.p.normalizeToNew(), v = dir.scale((ELM[l.s].en - ec) * kd), Lw = o.mv.world(l.p);
+        const prev = j ? sp.atoms[sp.bonds[j - 1].b].p.normalizeToNew() : null, anti = prev && V.Dot(prev, dir) < -0.9;   // 정반대 화살표는 옆으로 조금 비켜 그린다
+        const mid = V.Center(C, Lw).add(perpView(dir).scale(0.7)), a0 = mid.subtract(v.scale(0.5)), a1 = C.add(cum).add(anti ? perpView(dir).scale(0.5) : V.Zero());
         const a = V.Lerp(a0, a1, mv); o.ar[j].place(a, a.add(v), w); cum = cum.add(v);
       });
       for (let j = sp.bonds.length; j < 4; j++) o.ar[j].hide();
@@ -109,12 +113,12 @@ function graphMpol(t, i) {
   if (i <= 3) {
     const A = axes(g, W, Hh, L, R, T, Bm, 0, 8, 0, 2.1, [], [[0, "0"], [1, "1"], [2, "2 D"]], null, null);
     DIP.forEach(([n, mu], k) => { const on = Math.floor(k / 2) === i, x = A.X(k + 0.5) - 18; g.fillStyle = on ? (mu > 0 ? "#ff9a5a" : "#7fe7ff") : "rgba(160,185,210,.3)"; g.fillRect(x, A.Y(mu), 36, A.Y(0) - A.Y(mu) + (mu === 0 ? 0 : 0)); if (mu === 0) { g.fillRect(x, A.Y(0) - 3, 36, 3); }
-      g.fillStyle = on ? "#fff" : "#7c8ea4"; g.font = `${on ? "bold " : ""}13px ${F}`; g.textAlign = "center"; g.fillText(n, A.X(k + 0.5), Bm + 24); g.fillText(mu ? mu.toFixed(2) : "0", A.X(k + 0.5), A.Y(mu) - 8); });
-    g.textAlign = "left"; g.font = `19px ${F}`; g.fillStyle = "#dfe8f5"; g.fillText("분자의 쌍극자 모멘트 (단위 D, 디바이)", 14, 28); g.font = `14px ${F}`; g.fillStyle = "#a9b9cc"; g.fillText("0이면 무극성 분자, 0보다 크면 극성 분자", 14, 52); return;
+      g.fillStyle = on ? "#fff" : "#7c8ea4"; g.font = `${on ? "bold " : ""}18px ${F}`; g.textAlign = "center"; g.fillText(n, A.X(k + 0.5), Bm + 24); g.fillText(mu ? mu.toFixed(2) : "0", A.X(k + 0.5), A.Y(mu) - 8); });
+    g.textAlign = "left"; g.font = `22px ${F}`; g.fillStyle = "#dfe8f5"; g.fillText("분자의 쌍극자 모멘트 (단위 D, 디바이)", 14, 28); g.font = `19px ${F}`; g.fillStyle = "#a9b9cc"; g.fillText("0이면 무극성 분자, 0보다 크면 극성 분자", 14, 54); return;
   }
   const A = axes(g, W, Hh, L, R, T, Bm, 0, 6, -200, 40, [], [[-200, "−200"], [-150, "−150"], [-100, "−100"], [-50, "−50"], [0, "0 °C"]], null, null);
   BPT.forEach(([n, mw, bp, pol], k) => { const x = A.X(k + 0.5) - 20; g.fillStyle = pol ? "#ff9a5a" : "#7fe7ff"; const y0 = A.Y(-200); g.fillRect(x, A.Y(bp), 40, y0 - A.Y(bp));
-    g.fillStyle = "#fff"; g.font = `bold 14px ${F}`; g.textAlign = "center"; g.fillText(bp + "°", x + 20, A.Y(bp) - 8); g.fillStyle = "#dfe8f5"; g.font = `14px ${F}`; g.fillText(n, A.X(k + 0.5), Bm + 22); g.fillStyle = "#7c8ea4"; g.font = `12px ${F}`; g.fillText(mw, A.X(k + 0.5), Bm + 40); });
-  g.textAlign = "left"; g.font = `19px ${F}`; g.fillStyle = "#dfe8f5"; g.fillText("분자량이 비슷할 때 끓는점", 14, 28);
-  g.font = `14px ${F}`; g.fillStyle = "#7fe7ff"; g.fillText("■ 무극성", 14, 52); g.fillStyle = "#ff9a5a"; g.fillText("■ 극성", 100, 52); g.fillStyle = "#7c8ea4"; g.fillText("아래 숫자: 분자량", 180, 52);
+    g.fillStyle = "#fff"; g.font = `bold 19px ${F}`; g.textAlign = "center"; g.fillText(bp + "°", x + 20, A.Y(bp) - 8); g.fillStyle = "#dfe8f5"; g.font = `19px ${F}`; g.fillText(n, A.X(k + 0.5), Bm + 22); g.fillStyle = "#7c8ea4"; g.font = `19px ${F}`; g.fillText(mw, A.X(k + 0.5), Bm + 46); });
+  g.textAlign = "left"; g.font = `22px ${F}`; g.fillStyle = "#dfe8f5"; g.fillText("분자량이 비슷할 때 끓는점", 14, 28);
+  g.font = `19px ${F}`; g.fillStyle = "#7fe7ff"; g.fillText("■ 무극성", 14, 54); g.fillStyle = "#ff9a5a"; g.fillText("■ 극성", 118, 54); g.fillStyle = "#7c8ea4"; g.fillText("아래 숫자: 분자량", 205, 54);
 }

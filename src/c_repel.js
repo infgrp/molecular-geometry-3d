@@ -12,7 +12,7 @@ const ST_E = [
   { n: "전자쌍 5개: 삼각쌍뿔", t0: 24, d: H`(심화) 위아래 두 개(축)와 가운데 평면의 세 개(적도)로 나뉜다. 축과 적도 사이는 <b>90°</b>, 적도끼리는 <b>120°</b>이다. 다섯 자리가 모두 같지는 않다.` },
   { n: "전자쌍 6개: 팔면체", t0: 32, d: H`(심화) 위·아래·앞·뒤·왼쪽·오른쪽, 정팔면체의 꼭짓점을 향한다. 이웃한 전자쌍 사이는 모두 <b>90°</b>이다.` },
   { n: "한눈에 보기", t0: 40, d: H`중심 원자 둘레의 <b>전자쌍 수</b>만 알면 전자쌍의 배치가 정해진다. 이것이 <b>전자쌍 반발 이론</b>(VSEPR)이다. 이제 전자쌍 중 몇 개가 비공유 전자쌍인지에 따라 분자의 모양이 달라진다 — 다음 탭.` }];
-const CAM_E = [[v3(0, 0, 0), 13, -Math.PI / 2 - 0.25, 1.3], [v3(0, 0, 0), 13, -Math.PI / 2 - 0.2, 1.25], [v3(0, 0, 0), 13.5, -Math.PI / 2 - 0.35, 1.2], [v3(0, 0, 0), 14, -Math.PI / 2 - 0.35, 1.15], [v3(0, 0, 0), 14, -Math.PI / 2 - 0.45, 1.15], [v3(0, -0.5, 0), 34, -Math.PI / 2, 1.3]];
+const CAM_E = [[v3(0, 0.5, 0), 14, -Math.PI / 2 - 0.25, 1.3], [v3(0, 0.4, 0), 14, -Math.PI / 2 - 0.2, 1.25], [v3(0, 0.4, 0), 14.5, -Math.PI / 2 - 0.35, 1.2], [v3(0, 0.4, 0), 15, -Math.PI / 2 - 0.35, 1.15], [v3(0, 0.4, 0), 15, -Math.PI / 2 - 0.45, 1.15], [v3(0, -0.5, 0), 34, -Math.PI / 2, 1.3]];
 const NSTEP = 300;
 // 반발 이완: 한쪽에 몰린 점들이 서로 밀어내며 구 위로 퍼진다. 마지막 모양을 보기 좋은 방향으로 돌려 둔다.
 const RELAX = (() => {
@@ -63,7 +63,6 @@ function buildRepel() {
     tag(`전자쌍 ${g.n}개`, win(40, 99, () => o.add(v3(0, 2.9, 0))), "hot");
     return { bs, c };
   });
-  tag("풍선을 한 점에 묶으면 저절로 멀리 퍼진다", win(1, 8, () => v3(0, -4.9, 0)), "hot");
   NE.cnt = tag("", () => (TL.t < 40 ? v3(0, -3.7, 0) : null), "dim");
 }
 function updRepel(t, dt) {
@@ -77,7 +76,7 @@ function updRepel(t, dt) {
   R.pairs.forEach(([i, j], k) => NE.arcs[k].place(V.Zero(), fr[i], fr[j], 3.4));
   for (let k = R.pairs.length; k < 2; k++) NE.arcs[k].hide();
   NE.st = st; NE.N = N;
-  NE.cnt.el.textContent = st < NSTEP ? "서로 밀어내는 중…" : `${GEO[si].name} — ${GEO[si].ang}`;
+  const ct = st < NSTEP ? "풍선(전자쌍)이 서로 밀어내는 중…" : `${GEO[si].name} — ${GEO[si].ang}`; if (NE.cnt.el.textContent !== ct) NE.cnt.el.textContent = ct;
 }
 function graphRepel(t, i) {
   const cv = $("graph"); if (!cv) return; const g = cv.getContext("2d"), W = cv.width, Hh = cv.height, F = "'Noto Sans KR', sans-serif"; g.clearRect(0, 0, W, Hh);
@@ -85,15 +84,15 @@ function graphRepel(t, i) {
   if (i >= 5) {
     const A = axes(g, W, Hh, L, R, T, Bm, 0, 5, 0, 190, [], [[0, "0°"], [90, "90°"], [180, "180°"]], null, null);
     const v = [[180], [120], [109.5], [90, 120], [90]];
-    GEO.forEach((ge, k) => { v[k].forEach((a, j) => { const w = v[k].length > 1 ? 22 : 44, x = A.X(k + 0.5) - (v[k].length > 1 ? 24 - j * 26 : 22); g.fillStyle = BCOL[k]; g.fillRect(x, A.Y(a), w, A.Y(0) - A.Y(a)); g.fillStyle = "#dfe8f5"; g.font = `14px ${F}`; g.textAlign = "center"; g.fillText(a + "°", x + w / 2, A.Y(a) - 8); });
-      g.fillStyle = "#a9b9cc"; g.font = `15px ${F}`; g.textAlign = "center"; g.fillText(ge.name, A.X(k + 0.5), Bm + 26); g.fillText(ge.n + "개", A.X(k + 0.5), Bm + 46); });
-    g.textAlign = "left"; g.font = `19px ${F}`; g.fillStyle = "#dfe8f5"; g.fillText("전자쌍의 수와 사이각", 14, 28); return;
+    GEO.forEach((ge, k) => { v[k].forEach((a, j) => { const w = v[k].length > 1 ? 22 : 44, x = A.X(k + 0.5) - (v[k].length > 1 ? 24 - j * 26 : 22); g.fillStyle = BCOL[k]; g.fillRect(x, A.Y(a), w, A.Y(0) - A.Y(a)); g.fillStyle = "#dfe8f5"; g.font = `19px ${F}`; g.textAlign = "center"; g.fillText(a + "°", x + w / 2, A.Y(a) - 8); });
+      g.fillStyle = "#a9b9cc"; g.font = `19px ${F}`; g.textAlign = "center"; g.fillText(ge.name, A.X(k + 0.5), Bm + 26); g.fillText(ge.n + "개", A.X(k + 0.5), Bm + 50); });
+    g.textAlign = "left"; g.font = `22px ${F}`; g.fillStyle = "#dfe8f5"; g.fillText("전자쌍의 수와 사이각", 14, 28); return;
   }
   const N = GEO[i].n, Rx = RELAX[N], target = [180, 120, 109.47, 90, 90][i];
   const A = axes(g, W, Hh, L, R, T, Bm, 0, NSTEP, 0, 190, [[0, "0"], [150, "150"], [300, "300"]], [[0, "0°"], [60, "60°"], [120, "120°"], [180, "180°"]], "밀어낸 횟수", null);
   g.setLineDash([8, 6]); g.strokeStyle = "#ffe066"; g.lineWidth = 2; g.beginPath(); g.moveTo(L, A.Y(target)); g.lineTo(R, A.Y(target)); g.stroke(); g.setLineDash([]);
   const st = NE.st ?? 0; g.strokeStyle = "#7fe7ff"; g.lineWidth = 4; g.beginPath(); for (let s = 0; s <= st; s++) { const x = A.X(s), y = A.Y(Rx.minA[s]); s ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
   g.fillStyle = "#fff"; g.beginPath(); g.arc(A.X(st), A.Y(Rx.minA[st]), 6, 0, 2 * Math.PI); g.fill();
-  g.font = `19px ${F}`; g.fillStyle = "#dfe8f5"; g.fillText("가장 가까운 두 전자쌍 사이의 각", 14, 28);
-  g.font = `15px ${F}`; g.fillStyle = "#7fe7ff"; g.fillText("━ 지금 " + Rx.minA[st].toFixed(1) + "°", 14, 52); g.fillStyle = "#ffe066"; g.fillText(`┅ 다 퍼졌을 때 ${target === 109.47 ? "109.5" : target}°`, 170, 52);
+  g.font = `22px ${F}`; g.fillStyle = "#dfe8f5"; g.fillText("가장 가까운 두 전자쌍 사이의 각", 14, 28);
+  g.font = `19px ${F}`; g.fillStyle = "#7fe7ff"; g.fillText("━ 지금 " + Rx.minA[st].toFixed(1) + "°", 14, 52); g.fillStyle = "#ffe066"; g.fillText(`┅ 다 퍼졌을 때 ${target === 109.47 ? "109.5" : target}°`, 205, 52);
 }

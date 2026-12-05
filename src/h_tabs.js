@@ -82,7 +82,7 @@ const TABS = {
         <tr><td>5 심화</td><td>삼각쌍뿔 (PCl₅)</td><td>시소형 (SF₄)</td><td>T자형 (ClF₃)</td><td>직선형 (XeF₂)</td></tr>
         <tr><td>6 심화</td><td>정팔면체 (SF₆)</td><td>사각뿔 (BrF₅)</td><td>평면 사각형 (XeF₄)</td><td></td></tr></table>
         <p style="font-size:12.5px">고등학교 화학 Ⅰ은 전자쌍 4개까지 다룬다. 5개 이상은 심화 내용이다.</p></section>
-      ${eqCard("이렇게 센다", [[H`\text{전자쌍 수} = \text{결합한 원자 수} + \text{비공유 전자쌍 수}`, "다중 결합도 1로 센다"], [H`\text{AX}_m\text{E}_n`, "A: 중심 원자, X: 결합한 원자 m개, E: 비공유 전자쌍 n개"]])}
+      ${eqCard("이렇게 센다", [[H`\text{전자쌍 수} = \text{결합한 원자 수} + \text{비공유 전자쌍 수}`, "중심 원자 둘레에서 센다. 다중 결합도 1로 센다"], [H`\text{AX}_m\text{E}_n`, "A: 중심 원자, X: 결합한 원자 m개, E: 비공유 전자쌍 n개"]])}
       ${selCard}` },
   bondp: { name: "④ 결합의 극성", unit: "s", build: buildBond, update: updBond, dur: 40, stages: ST_P, cam: CAM_P[0], onStage: (i) => camTo(...CAM_P[i]), graph: graphBond,
     ui: (t, i) => hlRows("ptab", i, (s) => s),
@@ -106,7 +106,7 @@ const TABS = {
       ${selCard}` },
   mpol: { name: "⑤ 분자의 극성", unit: "s", build: buildMpol, update: updMpol, dur: 50, stages: ST_M, cam: CAM_M[0], onStage: (i) => camTo(...CAM_M[i]), graph: graphMpol,
     ui: (t, i) => hlRows("mtab", i, (s) => s),
-    meter: () => { const i = stageIdx(TL.t); if (i > 3) return ["분자", i === 4 ? "H₂O (극성)" : "H₂O | CCl₄"]; const s = NM.side; return ["쌍극자의 합", `${s[0].sum > 0.05 ? "≠ 0" : "0"} | ${s[1].sum > 0.05 ? "≠ 0" : "0"}`]; },
+    meter: () => { const i = stageIdx(TL.t); if (i > 3) return ["분자", i === 4 ? "H₂O (극성)" : "H₂O · CCl₄"]; const s = NM.side; const P = MPAIR[i] || MPAIR[0], z = (o) => (o.sum > 0.05 ? "≠ 0" : "= 0"); return ["쌍극자의 합", `${P[0].f} ${z(s[0])} · ${P[1].f} ${z(s[1])}`]; },
     panel: () => `<section class="card"><h2>분자의 극성</h2>
       <p>분자 전체의 극성은 결합 쌍극자(화살표)를 모두 <b>벡터로 더해</b> 정한다. 합이 0이면 <b>무극성 분자</b>, 0이 아니면 <b>극성 분자</b>이다. 같은 극성 결합이 있어도 분자 모양에 따라 결과가 달라진다.</p>${lg([["#7fe7ff", "결합 쌍극자"], ["#ffd84a", "합(분자의 쌍극자)"], ["#b98cff", "비공유 전자쌍"]])}</section>
       <section class="card"><h3>그래프</h3><canvas id="graph" class="gr" width="500" height="400"></canvas></section>
@@ -122,7 +122,7 @@ const TABS = {
         <tr><td>끓는점(분자량 비슷)</td><td>높다</td><td>낮다</td></tr>
         <tr><td>잘 섞이는 용매</td><td>극성 용매(물)</td><td>무극성 용매(헥세인)</td></tr></table></section>
       <section class="card"><h3>관련된 사실</h3>
-        ${fact("전자레인지", "전자레인지의 마이크로파(약 2.45 GHz)는 1초에 24억 번 방향이 바뀌는 전기장이다. 극성인 물 분자가 이 방향을 따라 돌며 이웃 분자와 부딪혀 음식이 데워진다.")}
+        ${fact("전자레인지", "전자레인지의 마이크로파(2.45 GHz)는 1초에 약 24억 5천만 번 진동하는 전기장이다. 극성인 물 분자가 이 방향을 따라 돌며 이웃 분자와 부딪혀 음식이 데워진다.")}
         ${fact("비누와 세제", "비누 분자는 한쪽은 극성(물과 친함), 다른 쪽은 긴 무극성 탄화수소(기름과 친함)이다. 기름때를 무극성 쪽이 감싸고 극성 쪽이 물을 향해 씻겨 나간다.")}
         ${fact("‘비슷한 것이 비슷한 것을 녹인다’", "극성 물질은 극성 용매에, 무극성 물질은 무극성 용매에 잘 녹는다. 설탕은 물에, 아이오딘은 헥세인에 잘 녹는다.")}
         ${fact("끓는점이 높은 까닭", "극성 분자 사이에는 δ+와 δ−가 서로 끌어당기는 힘(쌍극자–쌍극자 힘)이 더 작용한다. 분자를 떼어 내려면 에너지가 더 필요해 끓는점이 높다.")}

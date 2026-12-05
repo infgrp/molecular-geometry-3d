@@ -93,7 +93,7 @@ class Arc {
     if (Math.sin(ang) < 1e-3) { n = new V(0, 1, 0).subtract(a.scale(a.y)); if (n.lengthSquared() < 1e-4) n = perpOf(a); n.normalize(); }
     const at = (u) => { if (n) { const q = Math.PI * u; return a.scale(Math.cos(q)).add(n.scale(Math.sin(q))); } const s = Math.sin(ang); return a.scale(Math.sin((1 - u) * ang) / s).add(b.scale(Math.sin(u * ang) / s)); };
     setTube(this.m, (i, p, N) => { const q = at(i / (N - 1)); p.set(c.x + q.x * R, c.y + q.y * R, c.z + q.z * R); });
-    this.m.setEnabled(true); this.on = true; this.lp = c.add(at(0.5).scale(R + 0.8));
+    this.m.setEnabled(true); this.on = true; this.lp = c.add(at(0.5).scale(R + (R > 2.5 ? 0.45 : 0.8)));
     const s = txt ?? (ang / DEG).toFixed(1) + "°"; if (this.t.el.textContent !== s) this.t.el.textContent = s;
   }
   hide() { this.m.setEnabled(false); this.on = false; }
@@ -102,7 +102,7 @@ class Arc {
 class Arrow {
   constructor(hex, r = 0.085, cross = true) {
     const mat = emat(hex); this.r = r; this.cross = cross;
-    const mk = (o) => { const m = B.MeshBuilder.CreateCylinder("ar", o, scene); m.material = mat; m.rotationQuaternion = new B.Quaternion(); m.isPickable = false; m.setEnabled(false); return m; };
+    const mk = (o) => { const m = B.MeshBuilder.CreateCylinder("ar", o, scene); m.material = mat; m.rotationQuaternion = new B.Quaternion(); m.isPickable = false; m.setEnabled(false); m.renderingGroupId = 1; return m; };   // 원자에 가리지 않게 맨 위에 그린다
     this.sh = mk({ height: 1, diameter: 1, tessellation: 20 }); this.hd = mk({ height: 1, diameterTop: 0, diameterBottom: 1, tessellation: 28 }); this.cr = mk({ height: 1, diameter: 1, tessellation: 16 });
   }
   place(a, b, w = 1) {

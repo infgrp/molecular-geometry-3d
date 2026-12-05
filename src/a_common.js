@@ -2,6 +2,12 @@
 const H = String.raw;   // 수식(KaTeX)의 역슬래시를 그대로 둔다
 const v3 = (x, y, z = 0) => new V(x, y, z);
 camera.lowerRadiusLimit = 1; camera.upperRadiusLimit = 170;
+// 무대가 좁아 세로로 길어지면(창 너비 약 1100px 이하) 좌우가 잘리지 않게 가로 시야를 고정한다
+const FOV_V = camera.fov, FOV_ASP = 1.4, FOV_H = 2 * Math.atan(Math.tan(FOV_V / 2) * FOV_ASP);
+scene.onBeforeRenderObservable.add(() => {
+  const asp = engine.getRenderWidth() / Math.max(1, engine.getRenderHeight()), narrow = asp < FOV_ASP;
+  camera.fovMode = narrow ? B.Camera.FOVMODE_HORIZONTAL_FIXED : B.Camera.FOVMODE_VERTICAL_FIXED; camera.fov = narrow ? FOV_H : FOV_V;
+});
 let WT = 0;   // 멈춰 있어도 흐르는 시계
 
 // ───────── KaTeX: 설명판·자막·이름표의 $…$ 를 수식으로 ─────────

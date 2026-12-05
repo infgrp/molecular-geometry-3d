@@ -19,14 +19,15 @@ function loneSpec(t) {
   const spec = central(cs, [{ s: "H", d: b1 }, { s: "H", d: b2 }, { s: "H", d: b3, k: 1 - u2 }, { s: "H", d: LP_UP, k: 1 - u1 }], [{ d: lp1, k: u1 }, { d: lp2, k: u2 }]);
   return { spec, b1, b2, b3, lp1, lp2, u1, u2 };
 }
+// 다중 결합 분자: 실제 결합각(HCHO의 H–C–H 116.5°, C₂H₄의 H–C–H 117.4°). arc = [꼭짓점 원자, 원자, 원자]
 const MULTI = [
-  { o: v3(-7, 4.6, 0), name: "CO₂", note: "전자 영역 2개 → 직선형", spec: () => central("C", [{ s: "O", d: v3(-1, 0, 0), o: 2 }, { s: "O", d: v3(1, 0, 0), o: 2 }]), arc: [0, 1] },
-  { o: v3(7, 4.6, 0), name: "HCN", note: "전자 영역 2개 → 직선형", spec: () => central("C", [{ s: "H", d: v3(-1, 0, 0) }, { s: "N", d: v3(1, 0, 0), o: 3 }]), arc: [0, 1] },
-  { o: v3(-7, -5, 0), name: "HCHO (폼알데하이드)", note: "전자 영역 3개 → 평면 삼각형", spec: () => central("C", [{ s: "O", d: v3(0, 1, 0), o: 2 }, { s: "H", d: v3(-0.866, -0.5, 0) }, { s: "H", d: v3(0.866, -0.5, 0) }]), arc: [0, 1] },
-  { o: v3(7, -5, 0), name: "C₂H₄ (에텐)", note: "탄소마다 전자 영역 3개 → 평면", spec: () => {
+  { o: v3(-7, 4.4, 0), name: "CO₂", note: "전자 영역 2개 → 직선형", top: 2.6, spec: () => central("C", [{ s: "O", d: v3(-1, 0, 0), o: 2 }, { s: "O", d: v3(1, 0, 0), o: 2 }]), arc: [0, 1, 2] },
+  { o: v3(7, 4.4, 0), name: "HCN", note: "전자 영역 2개 → 직선형", top: 2.6, spec: () => central("C", [{ s: "H", d: v3(-1, 0, 0) }, { s: "N", d: v3(1, 0, 0), o: 3 }]), arc: [0, 1, 2] },
+  { o: v3(-7, -5.2, 0), name: "HCHO (폼알데하이드)", note: "전자 영역 3개 → 평면 삼각형", top: 4.4, spec: () => central("C", [{ s: "O", d: v3(0, 1, 0), o: 2 }, { s: "H", d: dXY(-58.25) }, { s: "H", d: dXY(58.25) }]), arc: [0, 2, 3] },
+  { o: v3(7, -5.2, 0), name: "C₂H₄ (에텐)", note: "탄소마다 전자 영역 3개 → 평면", top: 3.2, spec: () => {
     const c1 = v3(-1.3, 0, 0), c2 = v3(1.3, 0, 0), h = (c, a) => c.add(v3(Math.cos(a * DEG), Math.sin(a * DEG), 0).scale(2.0));
-    return { atoms: [{ s: "C", p: c1 }, { s: "C", p: c2 }, { s: "H", p: h(c1, 120) }, { s: "H", p: h(c1, 240) }, { s: "H", p: h(c2, 60) }, { s: "H", p: h(c2, -60) }], bonds: [{ a: 0, b: 1, o: 2 }, { a: 0, b: 2 }, { a: 0, b: 3 }, { a: 1, b: 4 }, { a: 1, b: 5 }], lps: [] };
-  }, arc: null }];
+    return { atoms: [{ s: "C", p: c1 }, { s: "C", p: c2 }, { s: "H", p: h(c1, 121.3) }, { s: "H", p: h(c1, 238.7) }, { s: "H", p: h(c2, 58.7) }, { s: "H", p: h(c2, -58.7) }], bonds: [{ a: 0, b: 1, o: 2 }, { a: 0, b: 2 }, { a: 0, b: 3 }, { a: 1, b: 4 }, { a: 1, b: 5 }], lps: [] };
+  }, arc: [1, 4, 5] }];
 function buildLone() {
   sweep(); setGlow(); for (const k in NL) delete NL[k]; if (glow) glow.intensity = 0.35;
   NL.mv = new MolView(5, 4, 2);
@@ -34,13 +35,13 @@ function buildLone() {
   NL.rep = [new Arc("#ff5a5a", 0.11, "dim"), new Arc("#ffb347", 0.075, "dim"), new Arc("#ffe066", 0.045, "dim")];
   NL.sym = [0, 1, 2, 3, 4].map((k) => tag("", () => { const s = NL.mv.spec; if (!s || stageIdx(TL.t) >= 4) return null; const a = s.atoms[k]; if (!a || (a.k ?? 1) < 0.5) return null; return NL.mv.world(a.p.scale(1.3)); }, "dim"));
   NL.lpTag = tag("비공유 전자쌍", () => { const s = NL.mv.spec; if (!s || stageIdx(TL.t) >= 3 || TL.t < 10) return null; return s.lps[0].d.scale(3.2); }, "k");
-  NL.multi = MULTI.map((m) => { const v = new MolView(6, 5, 0); v.root.position.copyFrom(m.o); v.set(m.spec()); const a = m.arc ? new Arc("#ffe066", 0.045) : null;
-    tag(m.name, win(32, 99, () => m.o.add(v3(0, 3.0, 0))), "hot"); tag(m.note, win(32, 99, () => m.o.add(v3(0, -3.0, 0))), "dim"); return { v, a, m }; });
+  NL.multi = MULTI.map((m) => { const v = new MolView(6, 5, 0); v.root.position.copyFrom(m.o); v.set(m.spec()); const a = new Arc("#ffe066", 0.045);
+    tag(m.name, win(32, 99, () => m.o.add(v3(0, m.top, 0))), "hot"); tag(m.note, win(32, 99, () => m.o.add(v3(0, -3.3, 0))), "dim"); return { v, a, m }; });
 }
 function updLone(t, dt) {
   WT += dt;
   const si = stageIdx(t), multi = si >= 4;
-  NL.multi.forEach(({ v, a, m }) => { if (!multi) { v.hide(); if (a) a.hide(); return; } v.root.setEnabled(true); if (a) { const s = v.spec, c = v.world(s.atoms[0].p); a.place(c, s.atoms[m.arc[0] + 1].p, s.atoms[m.arc[1] + 1].p, 1.5); } });
+  NL.multi.forEach(({ v, a, m }) => { if (!multi) { v.hide(); a.hide(); return; } v.root.setEnabled(true); const s = v.spec, P = (k) => s.atoms[k].p, c = v.world(P(m.arc[0])); a.place(c, P(m.arc[1]).subtract(P(m.arc[0])), P(m.arc[2]).subtract(P(m.arc[0])), 1.2, angTxt(angOf(P(m.arc[1]).subtract(P(m.arc[0])), P(m.arc[2]).subtract(P(m.arc[0]))))); });
   if (multi) { NL.mv.hide(); NL.arc.hide(); NL.rep.forEach((r) => r.hide()); return; }
   const L = loneSpec(t); NL.mv.set(L.spec); NL.cur = L;
   NL.arc.place(V.Zero(), L.b1, L.b2, 1.7);
@@ -57,11 +58,11 @@ function graphLone(t, i) {
   const cur = i >= 4 ? -1 : i >= 3 ? 2 : i;
   rows.forEach(([n, a, bp, lp], k) => {
     const x = A.X(k + 0.5) - 30; g.fillStyle = k === cur ? "#ffe066" : i >= 4 ? "#7fe7ff" : "rgba(127,231,255,.45)"; g.fillRect(x, A.Y(a), 60, A.Y(y0) - A.Y(a));
-    g.fillStyle = "#fff"; g.font = `bold 16px ${F}`; g.textAlign = "center"; g.fillText(a + "°", x + 30, A.Y(a) - 9);
-    g.fillStyle = "#dfe8f5"; g.font = `16px ${F}`; g.fillText(n, A.X(k + 0.5), Bm + 24);
-    g.fillStyle = "#a9b9cc"; g.font = `13px ${F}`; g.fillText(i >= 4 ? `전자 영역 ${bp}개` : `비공유 ${lp}개`, A.X(k + 0.5), Bm + 44);
+    g.fillStyle = "#fff"; g.font = `bold 19px ${F}`; g.textAlign = "center"; g.fillText(a + "°", x + 30, A.Y(a) - 9);
+    g.fillStyle = "#dfe8f5"; g.font = `19px ${F}`; g.fillText(n, A.X(k + 0.5), Bm + 24);
+    g.fillStyle = "#a9b9cc"; g.font = `19px ${F}`; g.fillText(i >= 4 ? `영역 ${bp}개` : `비공유 ${lp}개`, A.X(k + 0.5), Bm + 48);
   });
-  if (i < 4 && NL.cur) { const a = angOf(NL.cur.b1, NL.cur.b2); g.strokeStyle = "#fff"; g.lineWidth = 2; g.setLineDash([6, 5]); g.beginPath(); g.moveTo(L, A.Y(a)); g.lineTo(R, A.Y(a)); g.stroke(); g.setLineDash([]); g.fillStyle = "#fff"; g.textAlign = "left"; g.font = `14px ${F}`; g.fillText(`지금 ${a.toFixed(1)}°`, L + 6, A.Y(a) - 6); }
-  g.textAlign = "left"; g.font = `19px ${F}`; g.fillStyle = "#dfe8f5"; g.fillText(i >= 4 ? "다중 결합이 있는 분자의 결합각" : "비공유 전자쌍이 늘면 결합각이 줄어든다", 14, 28);
-  if (i >= 4) { g.font = `13px ${F}`; g.fillStyle = "#a9b9cc"; g.fillText("HCHO·C₂H₄는 H–C–H 각 (실제 측정값)", 14, 50); }
+  if (i < 4 && NL.cur) { const a = angOf(NL.cur.b1, NL.cur.b2); g.strokeStyle = "#fff"; g.lineWidth = 2; g.setLineDash([6, 5]); g.beginPath(); g.moveTo(L, A.Y(a)); g.lineTo(R, A.Y(a)); g.stroke(); g.setLineDash([]); g.fillStyle = "#fff"; g.textAlign = "left"; g.font = `19px ${F}`; g.fillText(`지금 ${a.toFixed(1)}°`, L + 6, A.Y(a) - 6); }
+  g.textAlign = "left"; g.font = `22px ${F}`; g.fillStyle = "#dfe8f5"; g.fillText(i >= 4 ? "다중 결합이 있는 분자의 결합각" : "비공유 전자쌍이 늘면 결합각이 줄어든다", 14, 28);
+  if (i >= 4) { g.font = `19px ${F}`; g.fillStyle = "#a9b9cc"; g.fillText("HCHO·C₂H₄는 H–C–H 각 (실제 측정값)", 14, 54); }
 }

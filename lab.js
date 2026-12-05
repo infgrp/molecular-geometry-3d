@@ -2,6 +2,12 @@
 const H = String.raw;   // 수식(KaTeX)의 역슬래시를 그대로 둔다
 const v3 = (x, y, z = 0) => new V(x, y, z);
 camera.lowerRadiusLimit = 1; camera.upperRadiusLimit = 170;
+// 무대가 좁아 세로로 길어지면(창 너비 약 1100px 이하) 좌우가 잘리지 않게 가로 시야를 고정한다
+const FOV_V = camera.fov, FOV_ASP = 1.4, FOV_H = 2 * Math.atan(Math.tan(FOV_V / 2) * FOV_ASP);
+scene.onBeforeRenderObservable.add(() => {
+  const asp = engine.getRenderWidth() / Math.max(1, engine.getRenderHeight()), narrow = asp < FOV_ASP;
+  camera.fovMode = narrow ? B.Camera.FOVMODE_HORIZONTAL_FIXED : B.Camera.FOVMODE_VERTICAL_FIXED; camera.fov = narrow ? FOV_H : FOV_V;
+});
 let WT = 0;   // 멈춰 있어도 흐르는 시계
 
 // ───────── KaTeX: 설명판·자막·이름표의 $…$ 를 수식으로 ─────────
@@ -170,7 +176,7 @@ class Arc {
     if (Math.sin(ang) < 1e-3) { n = new V(0, 1, 0).subtract(a.scale(a.y)); if (n.lengthSquared() < 1e-4) n = perpOf(a); n.normalize(); }
     const at = (u) => { if (n) { const q = Math.PI * u; return a.scale(Math.cos(q)).add(n.scale(Math.sin(q))); } const s = Math.sin(ang); return a.scale(Math.sin((1 - u) * ang) / s).add(b.scale(Math.sin(u * ang) / s)); };
     setTube(this.m, (i, p, N) => { const q = at(i / (N - 1)); p.set(c.x + q.x * R, c.y + q.y * R, c.z + q.z * R); });
-    this.m.setEnabled(true); this.on = true; this.lp = c.add(at(0.5).scale(R + 0.8));
+    this.m.setEnabled(true); this.on = true; this.lp = c.add(at(0.5).scale(R + (R > 2.5 ? 0.45 : 0.8)));
     const s = txt ?? (ang / DEG).toFixed(1) + "°"; if (this.t.el.textContent !== s) this.t.el.textContent = s;
   }
   hide() { this.m.setEnabled(false); this.on = false; }
@@ -179,7 +185,7 @@ class Arc {
 class Arrow {
   constructor(hex, r = 0.085, cross = true) {
     const mat = emat(hex); this.r = r; this.cross = cross;
-    const mk = (o) => { const m = B.MeshBuilder.CreateCylinder("ar", o, scene); m.material = mat; m.rotationQuaternion = new B.Quaternion(); m.isPickable = false; m.setEnabled(false); return m; };
+    const mk = (o) => { const m = B.MeshBuilder.CreateCylinder("ar", o, scene); m.material = mat; m.rotationQuaternion = new B.Quaternion(); m.isPickable = false; m.setEnabled(false); m.renderingGroupId = 1; return m; };   // 원자에 가리지 않게 맨 위에 그린다
     this.sh = mk({ height: 1, diameter: 1, tessellation: 20 }); this.hd = mk({ height: 1, diameterTop: 0, diameterBottom: 1, tessellation: 28 }); this.cr = mk({ height: 1, diameter: 1, tessellation: 16 });
   }
   place(a, b, w = 1) {
@@ -209,7 +215,7 @@ const ST_E = [
   { n: "전자쌍 5개: 삼각쌍뿔", t0: 24, d: H`(심화) 위아래 두 개(축)와 가운데 평면의 세 개(적도)로 나뉜다. 축과 적도 사이는 <b>90°</b>, 적도끼리는 <b>120°</b>이다. 다섯 자리가 모두 같지는 않다.` },
   { n: "전자쌍 6개: 팔면체", t0: 32, d: H`(심화) 위·아래·앞·뒤·왼쪽·오른쪽, 정팔면체의 꼭짓점을 향한다. 이웃한 전자쌍 사이는 모두 <b>90°</b>이다.` },
   { n: "한눈에 보기", t0: 40, d: H`중심 원자 둘레의 <b>전자쌍 수</b>만 알면 전자쌍의 배치가 정해진다. 이것이 <b>전자쌍 반발 이론</b>(VSEPR)이다. 이제 전자쌍 중 몇 개가 비공유 전자쌍인지에 따라 분자의 모양이 달라진다 — 다음 탭.` }];
-const CAM_E = [[v3(0, 0, 0), 13, -Math.PI / 2 - 0.25, 1.3], [v3(0, 0, 0), 13, -Math.PI / 2 - 0.2, 1.25], [v3(0, 0, 0), 13.5, -Math.PI / 2 - 0.35, 1.2], [v3(0, 0, 0), 14, -Math.PI / 2 - 0.35, 1.15], [v3(0, 0, 0), 14, -Math.PI / 2 - 0.45, 1.15], [v3(0, -0.5, 0), 34, -Math.PI / 2, 1.3]];
+const CAM_E = [[v3(0, 0.5, 0), 14, -Math.PI / 2 - 0.25, 1.3], [v3(0, 0.4, 0), 14, -Math.PI / 2 - 0.2, 1.25], [v3(0, 0.4, 0), 14.5, -Math.PI / 2 - 0.35, 1.2], [v3(0, 0.4, 0), 15, -Math.PI / 2 - 0.35, 1.15], [v3(0, 0.4, 0), 15, -Math.PI / 2 - 0.45, 1.15], [v3(0, -0.5, 0), 34, -Math.PI / 2, 1.3]];
 const NSTEP = 300;
 // 반발 이완: 한쪽에 몰린 점들이 서로 밀어내며 구 위로 퍼진다. 마지막 모양을 보기 좋은 방향으로 돌려 둔다.
 const RELAX = (() => {
@@ -260,7 +266,6 @@ function buildRepel() {
     tag(`전자쌍 ${g.n}개`, win(40, 99, () => o.add(v3(0, 2.9, 0))), "hot");
     return { bs, c };
   });
-  tag("풍선을 한 점에 묶으면 저절로 멀리 퍼진다", win(1, 8, () => v3(0, -4.9, 0)), "hot");
   NE.cnt = tag("", () => (TL.t < 40 ? v3(0, -3.7, 0) : null), "dim");
 }
 function updRepel(t, dt) {
@@ -274,7 +279,7 @@ function updRepel(t, dt) {
   R.pairs.forEach(([i, j], k) => NE.arcs[k].place(V.Zero(), fr[i], fr[j], 3.4));
   for (let k = R.pairs.length; k < 2; k++) NE.arcs[k].hide();
   NE.st = st; NE.N = N;
-  NE.cnt.el.textContent = st < NSTEP ? "서로 밀어내는 중…" : `${GEO[si].name} — ${GEO[si].ang}`;
+  const ct = st < NSTEP ? "풍선(전자쌍)이 서로 밀어내는 중…" : `${GEO[si].name} — ${GEO[si].ang}`; if (NE.cnt.el.textContent !== ct) NE.cnt.el.textContent = ct;
 }
 function graphRepel(t, i) {
   const cv = $("graph"); if (!cv) return; const g = cv.getContext("2d"), W = cv.width, Hh = cv.height, F = "'Noto Sans KR', sans-serif"; g.clearRect(0, 0, W, Hh);
@@ -282,17 +287,17 @@ function graphRepel(t, i) {
   if (i >= 5) {
     const A = axes(g, W, Hh, L, R, T, Bm, 0, 5, 0, 190, [], [[0, "0°"], [90, "90°"], [180, "180°"]], null, null);
     const v = [[180], [120], [109.5], [90, 120], [90]];
-    GEO.forEach((ge, k) => { v[k].forEach((a, j) => { const w = v[k].length > 1 ? 22 : 44, x = A.X(k + 0.5) - (v[k].length > 1 ? 24 - j * 26 : 22); g.fillStyle = BCOL[k]; g.fillRect(x, A.Y(a), w, A.Y(0) - A.Y(a)); g.fillStyle = "#dfe8f5"; g.font = `14px ${F}`; g.textAlign = "center"; g.fillText(a + "°", x + w / 2, A.Y(a) - 8); });
-      g.fillStyle = "#a9b9cc"; g.font = `15px ${F}`; g.textAlign = "center"; g.fillText(ge.name, A.X(k + 0.5), Bm + 26); g.fillText(ge.n + "개", A.X(k + 0.5), Bm + 46); });
-    g.textAlign = "left"; g.font = `19px ${F}`; g.fillStyle = "#dfe8f5"; g.fillText("전자쌍의 수와 사이각", 14, 28); return;
+    GEO.forEach((ge, k) => { v[k].forEach((a, j) => { const w = v[k].length > 1 ? 22 : 44, x = A.X(k + 0.5) - (v[k].length > 1 ? 24 - j * 26 : 22); g.fillStyle = BCOL[k]; g.fillRect(x, A.Y(a), w, A.Y(0) - A.Y(a)); g.fillStyle = "#dfe8f5"; g.font = `19px ${F}`; g.textAlign = "center"; g.fillText(a + "°", x + w / 2, A.Y(a) - 8); });
+      g.fillStyle = "#a9b9cc"; g.font = `19px ${F}`; g.textAlign = "center"; g.fillText(ge.name, A.X(k + 0.5), Bm + 26); g.fillText(ge.n + "개", A.X(k + 0.5), Bm + 50); });
+    g.textAlign = "left"; g.font = `22px ${F}`; g.fillStyle = "#dfe8f5"; g.fillText("전자쌍의 수와 사이각", 14, 28); return;
   }
   const N = GEO[i].n, Rx = RELAX[N], target = [180, 120, 109.47, 90, 90][i];
   const A = axes(g, W, Hh, L, R, T, Bm, 0, NSTEP, 0, 190, [[0, "0"], [150, "150"], [300, "300"]], [[0, "0°"], [60, "60°"], [120, "120°"], [180, "180°"]], "밀어낸 횟수", null);
   g.setLineDash([8, 6]); g.strokeStyle = "#ffe066"; g.lineWidth = 2; g.beginPath(); g.moveTo(L, A.Y(target)); g.lineTo(R, A.Y(target)); g.stroke(); g.setLineDash([]);
   const st = NE.st ?? 0; g.strokeStyle = "#7fe7ff"; g.lineWidth = 4; g.beginPath(); for (let s = 0; s <= st; s++) { const x = A.X(s), y = A.Y(Rx.minA[s]); s ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
   g.fillStyle = "#fff"; g.beginPath(); g.arc(A.X(st), A.Y(Rx.minA[st]), 6, 0, 2 * Math.PI); g.fill();
-  g.font = `19px ${F}`; g.fillStyle = "#dfe8f5"; g.fillText("가장 가까운 두 전자쌍 사이의 각", 14, 28);
-  g.font = `15px ${F}`; g.fillStyle = "#7fe7ff"; g.fillText("━ 지금 " + Rx.minA[st].toFixed(1) + "°", 14, 52); g.fillStyle = "#ffe066"; g.fillText(`┅ 다 퍼졌을 때 ${target === 109.47 ? "109.5" : target}°`, 170, 52);
+  g.font = `22px ${F}`; g.fillStyle = "#dfe8f5"; g.fillText("가장 가까운 두 전자쌍 사이의 각", 14, 28);
+  g.font = `19px ${F}`; g.fillStyle = "#7fe7ff"; g.fillText("━ 지금 " + Rx.minA[st].toFixed(1) + "°", 14, 52); g.fillStyle = "#ffe066"; g.fillText(`┅ 다 퍼졌을 때 ${target === 109.47 ? "109.5" : target}°`, 205, 52);
 }
 
 // ═════════════════════════ ② 비공유 전자쌍의 영향 ═════════════════════════
@@ -315,14 +320,15 @@ function loneSpec(t) {
   const spec = central(cs, [{ s: "H", d: b1 }, { s: "H", d: b2 }, { s: "H", d: b3, k: 1 - u2 }, { s: "H", d: LP_UP, k: 1 - u1 }], [{ d: lp1, k: u1 }, { d: lp2, k: u2 }]);
   return { spec, b1, b2, b3, lp1, lp2, u1, u2 };
 }
+// 다중 결합 분자: 실제 결합각(HCHO의 H–C–H 116.5°, C₂H₄의 H–C–H 117.4°). arc = [꼭짓점 원자, 원자, 원자]
 const MULTI = [
-  { o: v3(-7, 4.6, 0), name: "CO₂", note: "전자 영역 2개 → 직선형", spec: () => central("C", [{ s: "O", d: v3(-1, 0, 0), o: 2 }, { s: "O", d: v3(1, 0, 0), o: 2 }]), arc: [0, 1] },
-  { o: v3(7, 4.6, 0), name: "HCN", note: "전자 영역 2개 → 직선형", spec: () => central("C", [{ s: "H", d: v3(-1, 0, 0) }, { s: "N", d: v3(1, 0, 0), o: 3 }]), arc: [0, 1] },
-  { o: v3(-7, -5, 0), name: "HCHO (폼알데하이드)", note: "전자 영역 3개 → 평면 삼각형", spec: () => central("C", [{ s: "O", d: v3(0, 1, 0), o: 2 }, { s: "H", d: v3(-0.866, -0.5, 0) }, { s: "H", d: v3(0.866, -0.5, 0) }]), arc: [0, 1] },
-  { o: v3(7, -5, 0), name: "C₂H₄ (에텐)", note: "탄소마다 전자 영역 3개 → 평면", spec: () => {
+  { o: v3(-7, 4.4, 0), name: "CO₂", note: "전자 영역 2개 → 직선형", top: 2.6, spec: () => central("C", [{ s: "O", d: v3(-1, 0, 0), o: 2 }, { s: "O", d: v3(1, 0, 0), o: 2 }]), arc: [0, 1, 2] },
+  { o: v3(7, 4.4, 0), name: "HCN", note: "전자 영역 2개 → 직선형", top: 2.6, spec: () => central("C", [{ s: "H", d: v3(-1, 0, 0) }, { s: "N", d: v3(1, 0, 0), o: 3 }]), arc: [0, 1, 2] },
+  { o: v3(-7, -5.2, 0), name: "HCHO (폼알데하이드)", note: "전자 영역 3개 → 평면 삼각형", top: 4.4, spec: () => central("C", [{ s: "O", d: v3(0, 1, 0), o: 2 }, { s: "H", d: dXY(-58.25) }, { s: "H", d: dXY(58.25) }]), arc: [0, 2, 3] },
+  { o: v3(7, -5.2, 0), name: "C₂H₄ (에텐)", note: "탄소마다 전자 영역 3개 → 평면", top: 3.2, spec: () => {
     const c1 = v3(-1.3, 0, 0), c2 = v3(1.3, 0, 0), h = (c, a) => c.add(v3(Math.cos(a * DEG), Math.sin(a * DEG), 0).scale(2.0));
-    return { atoms: [{ s: "C", p: c1 }, { s: "C", p: c2 }, { s: "H", p: h(c1, 120) }, { s: "H", p: h(c1, 240) }, { s: "H", p: h(c2, 60) }, { s: "H", p: h(c2, -60) }], bonds: [{ a: 0, b: 1, o: 2 }, { a: 0, b: 2 }, { a: 0, b: 3 }, { a: 1, b: 4 }, { a: 1, b: 5 }], lps: [] };
-  }, arc: null }];
+    return { atoms: [{ s: "C", p: c1 }, { s: "C", p: c2 }, { s: "H", p: h(c1, 121.3) }, { s: "H", p: h(c1, 238.7) }, { s: "H", p: h(c2, 58.7) }, { s: "H", p: h(c2, -58.7) }], bonds: [{ a: 0, b: 1, o: 2 }, { a: 0, b: 2 }, { a: 0, b: 3 }, { a: 1, b: 4 }, { a: 1, b: 5 }], lps: [] };
+  }, arc: [1, 4, 5] }];
 function buildLone() {
   sweep(); setGlow(); for (const k in NL) delete NL[k]; if (glow) glow.intensity = 0.35;
   NL.mv = new MolView(5, 4, 2);
@@ -330,13 +336,13 @@ function buildLone() {
   NL.rep = [new Arc("#ff5a5a", 0.11, "dim"), new Arc("#ffb347", 0.075, "dim"), new Arc("#ffe066", 0.045, "dim")];
   NL.sym = [0, 1, 2, 3, 4].map((k) => tag("", () => { const s = NL.mv.spec; if (!s || stageIdx(TL.t) >= 4) return null; const a = s.atoms[k]; if (!a || (a.k ?? 1) < 0.5) return null; return NL.mv.world(a.p.scale(1.3)); }, "dim"));
   NL.lpTag = tag("비공유 전자쌍", () => { const s = NL.mv.spec; if (!s || stageIdx(TL.t) >= 3 || TL.t < 10) return null; return s.lps[0].d.scale(3.2); }, "k");
-  NL.multi = MULTI.map((m) => { const v = new MolView(6, 5, 0); v.root.position.copyFrom(m.o); v.set(m.spec()); const a = m.arc ? new Arc("#ffe066", 0.045) : null;
-    tag(m.name, win(32, 99, () => m.o.add(v3(0, 3.0, 0))), "hot"); tag(m.note, win(32, 99, () => m.o.add(v3(0, -3.0, 0))), "dim"); return { v, a, m }; });
+  NL.multi = MULTI.map((m) => { const v = new MolView(6, 5, 0); v.root.position.copyFrom(m.o); v.set(m.spec()); const a = new Arc("#ffe066", 0.045);
+    tag(m.name, win(32, 99, () => m.o.add(v3(0, m.top, 0))), "hot"); tag(m.note, win(32, 99, () => m.o.add(v3(0, -3.3, 0))), "dim"); return { v, a, m }; });
 }
 function updLone(t, dt) {
   WT += dt;
   const si = stageIdx(t), multi = si >= 4;
-  NL.multi.forEach(({ v, a, m }) => { if (!multi) { v.hide(); if (a) a.hide(); return; } v.root.setEnabled(true); if (a) { const s = v.spec, c = v.world(s.atoms[0].p); a.place(c, s.atoms[m.arc[0] + 1].p, s.atoms[m.arc[1] + 1].p, 1.5); } });
+  NL.multi.forEach(({ v, a, m }) => { if (!multi) { v.hide(); a.hide(); return; } v.root.setEnabled(true); const s = v.spec, P = (k) => s.atoms[k].p, c = v.world(P(m.arc[0])); a.place(c, P(m.arc[1]).subtract(P(m.arc[0])), P(m.arc[2]).subtract(P(m.arc[0])), 1.2, angTxt(angOf(P(m.arc[1]).subtract(P(m.arc[0])), P(m.arc[2]).subtract(P(m.arc[0]))))); });
   if (multi) { NL.mv.hide(); NL.arc.hide(); NL.rep.forEach((r) => r.hide()); return; }
   const L = loneSpec(t); NL.mv.set(L.spec); NL.cur = L;
   NL.arc.place(V.Zero(), L.b1, L.b2, 1.7);
@@ -353,31 +359,47 @@ function graphLone(t, i) {
   const cur = i >= 4 ? -1 : i >= 3 ? 2 : i;
   rows.forEach(([n, a, bp, lp], k) => {
     const x = A.X(k + 0.5) - 30; g.fillStyle = k === cur ? "#ffe066" : i >= 4 ? "#7fe7ff" : "rgba(127,231,255,.45)"; g.fillRect(x, A.Y(a), 60, A.Y(y0) - A.Y(a));
-    g.fillStyle = "#fff"; g.font = `bold 16px ${F}`; g.textAlign = "center"; g.fillText(a + "°", x + 30, A.Y(a) - 9);
-    g.fillStyle = "#dfe8f5"; g.font = `16px ${F}`; g.fillText(n, A.X(k + 0.5), Bm + 24);
-    g.fillStyle = "#a9b9cc"; g.font = `13px ${F}`; g.fillText(i >= 4 ? `전자 영역 ${bp}개` : `비공유 ${lp}개`, A.X(k + 0.5), Bm + 44);
+    g.fillStyle = "#fff"; g.font = `bold 19px ${F}`; g.textAlign = "center"; g.fillText(a + "°", x + 30, A.Y(a) - 9);
+    g.fillStyle = "#dfe8f5"; g.font = `19px ${F}`; g.fillText(n, A.X(k + 0.5), Bm + 24);
+    g.fillStyle = "#a9b9cc"; g.font = `19px ${F}`; g.fillText(i >= 4 ? `영역 ${bp}개` : `비공유 ${lp}개`, A.X(k + 0.5), Bm + 48);
   });
-  if (i < 4 && NL.cur) { const a = angOf(NL.cur.b1, NL.cur.b2); g.strokeStyle = "#fff"; g.lineWidth = 2; g.setLineDash([6, 5]); g.beginPath(); g.moveTo(L, A.Y(a)); g.lineTo(R, A.Y(a)); g.stroke(); g.setLineDash([]); g.fillStyle = "#fff"; g.textAlign = "left"; g.font = `14px ${F}`; g.fillText(`지금 ${a.toFixed(1)}°`, L + 6, A.Y(a) - 6); }
-  g.textAlign = "left"; g.font = `19px ${F}`; g.fillStyle = "#dfe8f5"; g.fillText(i >= 4 ? "다중 결합이 있는 분자의 결합각" : "비공유 전자쌍이 늘면 결합각이 줄어든다", 14, 28);
-  if (i >= 4) { g.font = `13px ${F}`; g.fillStyle = "#a9b9cc"; g.fillText("HCHO·C₂H₄는 H–C–H 각 (실제 측정값)", 14, 50); }
+  if (i < 4 && NL.cur) { const a = angOf(NL.cur.b1, NL.cur.b2); g.strokeStyle = "#fff"; g.lineWidth = 2; g.setLineDash([6, 5]); g.beginPath(); g.moveTo(L, A.Y(a)); g.lineTo(R, A.Y(a)); g.stroke(); g.setLineDash([]); g.fillStyle = "#fff"; g.textAlign = "left"; g.font = `19px ${F}`; g.fillText(`지금 ${a.toFixed(1)}°`, L + 6, A.Y(a) - 6); }
+  g.textAlign = "left"; g.font = `22px ${F}`; g.fillStyle = "#dfe8f5"; g.fillText(i >= 4 ? "다중 결합이 있는 분자의 결합각" : "비공유 전자쌍이 늘면 결합각이 줄어든다", 14, 28);
+  if (i >= 4) { g.font = `19px ${F}`; g.fillStyle = "#a9b9cc"; g.fillText("HCHO·C₂H₄는 H–C–H 각 (실제 측정값)", 14, 54); }
 }
 
 // ═════════════════════════ ③ 분자 모양 만들기 ═════════════════════════
 const NB = {};
-// 전자쌍 자리: 비공유 전자쌍이 먼저 차지하는 자리(lp)와 나머지(결합)
-const SLOT = {
-  2: { d: [v3(-1, 0, 0), v3(1, 0, 0)], lp: [] },
-  3: { d: [v3(0, 1, 0), v3(-0.866, -0.5, 0), v3(0.866, -0.5, 0)], lp: [0] },
-  4: { d: [v3(0, 1, 0), sph(TET, 90), sph(TET, 210), sph(TET, 330)], lp: [0, 1] },
-  5: { d: [v3(0, 1, 0), v3(0, -1, 0), v3(-1, 0, 0), v3(0.5, 0, 0.866), v3(0.5, 0, -0.866)], lp: [3, 4, 2] },
-  6: { d: [v3(0, 1, 0), v3(0, -1, 0), v3(1, 0, 0), v3(-1, 0, 0), v3(0, 0, 1), v3(0, 0, -1)], lp: [0, 1] },
-};
+// 전자쌍 배치와 분자 모양: 비공유 전자쌍이 결합을 밀어낸 실제 결합각(측정값)에 맞춘 방향
 const PAIRN = { 2: "직선형", 3: "평면 삼각형", 4: "사면체", 5: "삼각쌍뿔", 6: "팔면체" };
-const SHAPE = { "2,0": ["직선형", "180°"], "3,0": ["평면 삼각형", "120°"], "2,1": ["굽은 형", "120°보다 작다"], "4,0": ["정사면체", "109.5°"], "3,1": ["삼각뿔", "109.5°보다 작다"], "2,2": ["굽은 형", "삼각뿔보다 더 작다"],
-  "5,0": ["삼각쌍뿔", "90°, 120°"], "4,1": ["시소형", "90°·120°보다 조금 작다"], "3,2": ["T자형", "90°보다 조금 작다"], "2,3": ["직선형", "180°"], "6,0": ["정팔면체", "90°"], "5,1": ["사각뿔", "90°보다 조금 작다"], "4,2": ["평면 사각형", "90°"] };
+const SHAPE = { "2,0": ["직선형", "180°"], "3,0": ["평면 삼각형", "120°"], "2,1": ["굽은 형", "120°보다 조금 작다 (SO₂ 약 119°)"], "4,0": ["정사면체", "109.5°"], "3,1": ["삼각뿔", "109.5°보다 작다 (NH₃ 107°)"], "2,2": ["굽은 형", "삼각뿔보다 더 작다 (H₂O 104.5°)"],
+  "5,0": ["삼각쌍뿔", "축–적도 90°, 적도끼리 120°"], "4,1": ["시소형", "축–적도 약 87.8°, 적도끼리 약 102°"], "3,2": ["T자형", "약 87.5°"], "2,3": ["직선형", "180°"], "6,0": ["정팔면체", "90°"], "5,1": ["사각뿔", "약 85°"], "4,2": ["평면 사각형", "90°"] };
+const dXY = (deg) => v3(Math.sin(deg * DEG), -Math.cos(deg * DEG), 0);   // −y에서 잰 각(xy 평면)
+function geomOf(bp, lp, key) {
+  const n = bp + lp, X = (a) => v3(Math.cos(a * DEG), 0, Math.sin(a * DEG)), tilt = (d, t) => v3(-Math.sin(t * DEG), d * Math.cos(t * DEG), 0);
+  if (n === 2) return { b: [v3(-1, 0, 0), v3(1, 0, 0)], l: [] };
+  if (n === 3) {
+    if (lp === 0) { if (key === "CH2O") return { b: [v3(0, 1, 0), dXY(-58.25), dXY(58.25)], l: [] }; return { b: [v3(0, 1, 0), dXY(-60), dXY(60)], l: [] }; }
+    return { b: [dXY(-59.5), dXY(59.5)], l: [v3(0, 1, 0)] };   // AX₂E: SO₂ 약 119°
+  }
+  if (n === 4) {
+    if (lp === 0) return { b: [v3(0, 1, 0), sph(TET, 90), sph(TET, 210), sph(TET, 330)], l: [] };
+    if (lp === 1) return { b: [90, 210, 330].map((p) => sph(pyr(107), p)), l: [v3(0, 1, 0)] };
+    return { b: [dXY(-52.25), dXY(52.25)], l: [LP_F, LP_B] };   // 104.5°
+  }
+  if (n === 5) {
+    if (lp === 0) return { b: [v3(0, 1, 0), v3(0, -1, 0), X(180), X(60), X(300)], l: [] };
+    if (lp === 1) return { b: [tilt(1, 3.5), tilt(-1, 3.5), X(180 - 51), X(180 + 51)], l: [v3(1, 0, 0)] };   // SF₄: 축 173°, 적도 102°
+    if (lp === 2) return { b: [tilt(1, 2.5), tilt(-1, 2.5), X(180)], l: [X(60), X(300)] };   // ClF₃: 87.5°
+    return { b: [v3(0, 1, 0), v3(0, -1, 0)], l: [X(180), X(60), X(300)] };
+  }
+  if (lp === 0) return { b: [v3(0, 1, 0), v3(0, -1, 0), v3(1, 0, 0), v3(-1, 0, 0), v3(0, 0, 1), v3(0, 0, -1)], l: [] };
+  if (lp === 1) { const t = 84.8 * DEG; return { b: [v3(0, -1, 0), ...[0, 90, 180, 270].map((a) => v3(Math.sin(t) * Math.cos(a * DEG), -Math.cos(t), Math.sin(t) * Math.sin(a * DEG)))], l: [v3(0, 1, 0)] }; }   // BrF₅
+  return { b: [v3(1, 0, 0), v3(-1, 0, 0), v3(0, 0, 1), v3(0, 0, -1)], l: [v3(0, 1, 0), v3(0, -1, 0)] };
+}
 const PRE = {
   BeCl2: { f: "BeCl₂", c: "Be", l: [["Cl"], ["Cl"]], lp: 0 }, CO2: { f: "CO₂", c: "C", l: [["O", 2], ["O", 2]], lp: 0 }, HCN: { f: "HCN", c: "C", l: [["H"], ["N", 3]], lp: 0 },
-  BF3: { f: "BF₃", c: "B", l: [["F"], ["F"], ["F"]], lp: 0 }, CH2O: { f: "HCHO", c: "C", l: [["O", 2], ["H"], ["H"]], lp: 0, ang: "약 120° (H–C–H 116.5°)" },
+  BF3: { f: "BF₃", c: "B", l: [["F"], ["F"], ["F"]], lp: 0 }, CH2O: { f: "HCHO", c: "C", l: [["O", 2], ["H"], ["H"]], lp: 0, ang: "H–C–H 116.5°, O=C–H 약 122°" },
   CH4: { f: "CH₄", c: "C", l: [["H"], ["H"], ["H"], ["H"]], lp: 0 }, NH3: { f: "NH₃", c: "N", l: [["H"], ["H"], ["H"]], lp: 1, ang: "107°" }, H2O: { f: "H₂O", c: "O", l: [["H"], ["H"]], lp: 2, ang: "104.5°" },
   PCl5: { f: "PCl₅", c: "P", l: [["Cl"], ["Cl"], ["Cl"], ["Cl"], ["Cl"]], lp: 0 }, SF4: { f: "SF₄", c: "S", l: [["F"], ["F"], ["F"], ["F"]], lp: 1 }, ClF3: { f: "ClF₃", c: "Cl", l: [["F"], ["F"], ["F"]], lp: 2 },
   XeF2: { f: "XeF₂", c: "Xe", l: [["F"], ["F"]], lp: 3 }, SF6: { f: "SF₆", c: "S", l: [["F"], ["F"], ["F"], ["F"], ["F"], ["F"]], lp: 0 }, XeF4: { f: "XeF₄", c: "Xe", l: [["F"], ["F"], ["F"], ["F"]], lp: 2 },
@@ -395,14 +417,11 @@ const CAM_B = [[v3(0, 0, 0), 15, -Math.PI / 2 + 0.55, 1.22]];
 function applyB(i) { setPreset(ST_B[i].p); }
 function setPreset(k) { const p = PRE[k]; PB.key = k; PB.bp = p.l.length; PB.lp = p.lp; NB.gkey = ""; syncB(); }
 function curMol() {
-  const bp = PB.bp, lp = PB.lp, n = bp + lp, S = SLOT[n], pre = PB.key ? PRE[PB.key] : null;
-  const lpIdx = S.lp.slice(0, lp), bIdx = S.d.map((_, i) => i).filter((i) => !lpIdx.includes(i));
-  const lpD = lpIdx.map((i) => S.d[i]);
-  // 비공유 전자쌍이 결합을 조금 밀어낸다
-  const bD = bIdx.map((i) => { let b = S.d[i].clone(); lpD.forEach((l) => { const c = V.Dot(b, l); if (c > -0.95) b = b.subtract(l.subtract(b.scale(c)).scale(0.07)); }); return b.normalize(); });
-  const cs = pre ? pre.c : "A", ligs = bD.map((d, j) => ({ s: pre ? pre.l[j][0] : "X", d, o: pre ? pre.l[j][1] || 1 : 1 }));
-  return { n, bp, lp, cs, ligs, lpD, pre, spec: central(cs, ligs, lpD.map((d) => ({ d }))) };
+  const bp = PB.bp, lp = PB.lp, n = bp + lp, pre = PB.key ? PRE[PB.key] : null, G = geomOf(bp, lp, PB.key);
+  const cs = pre ? pre.c : "A", ligs = G.b.map((d, j) => ({ s: pre ? pre.l[j][0] : "X", d: d.normalizeToNew(), o: pre ? pre.l[j][1] || 1 : 1 }));
+  return { n, bp, lp, cs, ligs, lpD: G.l, pre, spec: central(cs, ligs, G.l.map((d) => ({ d }))) };
 }
+const angTxt = (a, approx) => { const r = Math.round(a), s = Math.abs(a - r) < 0.05 ? String(r) : a.toFixed(1); return (approx ? "약 " : "") + s + "°"; };
 function polarOf(m) {
   let s = new V(); const ec = ELM[m.cs].en;
   m.ligs.forEach((l) => { s.addInPlace(l.d.scale(ELM[l.s].en - ec)); }); m.lpD.forEach((d) => s.addInPlace(d.scale(0.6)));
@@ -423,10 +442,10 @@ function updB(t, dt) {
   const D = m.ligs.map((l) => l.d), pr = [];
   for (let i = 0; i < D.length; i++) for (let j = i + 1; j < D.length; j++) pr.push([i, j, angOf(D[i], D[j])]);
   pr.sort((a, b) => a[2] - b[2]);
-  const c = NB.mv.world(V.Zero()), W = (d) => NB.mv.world(d).subtract(c), txt = m.pre && m.pre.ang && m.n <= 4 ? m.pre.ang : null;
-  if (pr.length) { const p0 = pr[0]; NB.arcs[0].place(c, W(D[p0[0]]), W(D[p0[1]]), 1.6, txt ?? (m.lp ? "약 " : "") + p0[2].toFixed(m.lp ? 0 : 1) + "°"); } else NB.arcs[0].hide();
-  const p1 = pr.find((p) => p[2] > pr[0][2] + 8 && p[2] < 170);
-  if (p1 && m.n >= 5) NB.arcs[1].place(c, W(D[p1[0]]), W(D[p1[1]]), 2.0, (m.lp ? "약 " : "") + p1[2].toFixed(0) + "°"); else NB.arcs[1].hide();
+  const c = NB.mv.world(V.Zero()), W = (d) => NB.mv.world(d).subtract(c), apx0 = m.lp > 0 && (!m.pre || m.n >= 5), apx = (x) => apx0 && Math.abs(x - 90) > 0.05 && Math.abs(x - 180) > 0.05;
+  if (pr.length) { const p0 = pr[0]; NB.arcs[0].place(c, W(D[p0[0]]), W(D[p0[1]]), 1.6, angTxt(p0[2], apx(p0[2]))); } else NB.arcs[0].hide();
+  const p1 = pr.find((p) => p[2] > pr[0][2] + 8 && p[2] < 165);
+  if (p1) NB.arcs[1].place(c, W(D[p1[0]]), W(D[p1[1]]), 2.0, angTxt(p1[2], apx(p1[2]))); else NB.arcs[1].hide();
   const shn = SHAPE[`${m.bp},${m.lp}`][0]; if ($("meterV").textContent !== shn) $("meterV").textContent = shn;
   const key = `${PB.key}|${PB.bp}|${PB.lp}`; if (key !== NB.gkey) { NB.gkey = key; graphB(); syncB(); }
 }
@@ -435,7 +454,8 @@ function syncB() {
   $("bpN").textContent = m.bp; $("lpN").textContent = m.lp;
   document.querySelectorAll("#preB button").forEach((b) => b.classList.toggle("on", b.dataset.p === PB.key));
   $("bOut").innerHTML = `<table class="cmp pt"><tr><th>분자</th><td>${m.pre ? m.pre.f : `AX${sub(String(m.bp))}E${sub(String(m.lp))} (일반형)`}${m.n >= 5 ? ' <span class="adv">심화</span>' : ""}</td></tr>
-    <tr><th>전자쌍</th><td>공유 ${m.bp}개 + 비공유 ${m.lp}개 = <b>${m.n}개</b> → 배치: <b>${PAIRN[m.n]}</b></td></tr>
+    <tr><th>전자쌍 수</th><td>공유 ${m.bp} + 비공유 ${m.lp} = <b>${m.n}개</b></td></tr>
+    <tr><th>전자쌍 배치</th><td><b>${PAIRN[m.n]}</b></td></tr>
     <tr><th>분자 모양</th><td><b style="color:#ffe066">${sh[0]}</b></td></tr>
     <tr><th>결합각</th><td>${m.pre && m.pre.ang ? m.pre.ang : sh[1]}</td></tr>
     <tr><th>분자의 극성</th><td>${pol ? '<b style="color:#ff9a5a">극성 분자</b>' : '<b style="color:#7fe7ff">무극성 분자</b>'}${m.pre ? "" : " (X가 A보다 전기 음성도가 크다고 볼 때)"}</td></tr></table>`;
@@ -456,10 +476,10 @@ function graphB() {   // 루이스 구조
     g.fillStyle = ELM[l.s].c; g.fillText(l.s, x, y);
     if (l.s !== "H" && l.s !== "X") { const nl = (8 - 2 * l.o) / 2, outs = nl === 3 ? [a, a + 90, a - 90] : nl === 2 ? [a + 90, a - 90] : [a]; outs.forEach((b) => pairDots(x, y, b, 28)); }
   });
-  for (let k = 0; k < m.lp; k++) pairDots(cx, cy, angs[m.bp + k] ?? 45 + k * 90, 30);
+  for (let k = 0; k < m.lp; k++) pairDots(cx, cy, angs[m.bp + k] ?? 45 + k * 90, n >= 5 && (angs[m.bp + k] % 90) ? 40 : 32);
   g.fillStyle = ELM[m.cs].c; g.fillText(m.cs, cx, cy);
-  g.textBaseline = "alphabetic"; g.textAlign = "left"; g.font = `19px ${F}`; g.fillStyle = "#dfe8f5"; g.fillText("루이스 구조", 14, 28);
-  g.font = `14px ${F}`; g.fillStyle = "#c9a8ff"; g.fillText("● ● 비공유 전자쌍", 14, 52); g.fillStyle = "#a9b9cc"; g.fillText("— 공유 전자쌍(결합)", 150, 52);
+  g.textBaseline = "alphabetic"; g.textAlign = "left"; g.font = `22px ${F}`; g.fillStyle = "#dfe8f5"; g.fillText("루이스 구조", 14, 28);
+  g.font = `19px ${F}`; g.fillStyle = "#c9a8ff"; g.fillText("● ● 비공유 전자쌍", 14, 54); g.fillStyle = "#a9b9cc"; g.fillText("— 공유 전자쌍(결합)", 190, 54);
   if (!m.pre) { g.fillStyle = "#7c8ea4"; g.fillText("주변 원자 X의 비공유 전자쌍은 생략", 14, Hh - 14); }
 }
 function bindB() {
@@ -481,12 +501,12 @@ const BMOL = [null,
   { f: "HF", a: "H", b: "F", d: 1.9, sa: 1.0, sb: 1.2, wa: 0.58, wb: 1.42, sa1: 1.0, ra: 0.42, rb: 0.6 },
   { f: "NaCl", a: "Na", b: "Cl", d: 4.4, sa: 1.5, sb: 1.5, wa: 0.55, wb: 1.6, sa1: 0.85, ra: 0.75, rb: 0.72, ion: true }];
 const ST_P = [
-  { n: "전기 음성도", t0: 0, d: H`<b>전기 음성도</b>는 공유 전자쌍을 끌어당기는 힘을 수로 나타낸 것이다(폴링, 플루오린 4.0). 같은 주기에서는 <b>오른쪽으로 갈수록</b>, 같은 족에서는 <b>위로 갈수록</b> 크다. 막대가 높을수록 크다.` },
+  { n: "전기 음성도", t0: 0, d: H`<b>전기 음성도</b>는 공유 전자쌍을 끌어당기는 힘을 수로 나타낸 것이다(폴링, 플루오린 4.0). 같은 주기에서는 <b>오른쪽으로 갈수록</b>, 같은 족에서는 <b>위로 갈수록</b>(주기가 작을수록) 크다. 막대가 높을수록 크다. 18족은 넣지 않았다.` },
   { n: "H₂: 무극성 공유 결합", t0: 8, d: H`같은 원자끼리는 공유 전자쌍을 똑같이 당긴다. 전자 구름이 <b>대칭</b>이고 부분 전하가 없다 — <b>무극성 공유 결합</b>. 구름의 색이 전하를 나타낸다(빨강: −, 파랑: +, 초록: 0).` },
   { n: "HCl: 극성 공유 결합", t0: 16, d: H`염소(3.0)가 수소(2.1)보다 공유 전자쌍을 세게 당긴다. 전자 구름이 염소 쪽으로 치우쳐 Cl은 부분적인 음전하 $\delta^-$, H는 $\delta^+$를 띤다 — <b>극성 공유 결합</b>.` },
   { n: "HF: 더 큰 극성", t0: 24, d: H`플루오린(4.0)과 수소의 전기 음성도 차는 1.9로 HCl(0.9)보다 크다. 전자 구름이 더 많이 치우치고 부분 전하도 더 크다. 전기 음성도 차가 클수록 결합의 극성이 크다.` },
   { n: "NaCl: 이온 결합", t0: 32, d: H`나트륨(0.9)과 염소(3.0)처럼 차이가 아주 크면 전자가 한쪽으로 <b>완전히 옮겨 가</b> $\text{Na}^+$와 $\text{Cl}^-$ 이온이 된다 — <b>이온 결합</b>. 무극성 공유 → 극성 공유 → 이온 결합은 끊어지지 않고 이어진다.` }];
-const CAM_P = [[v3(0, 0.5, 0), 27, -Math.PI / 2 - 0.3, 1.02], [v3(0, 0, 0), 13, -Math.PI / 2, 1.35], [v3(0, 0, 0), 15, -Math.PI / 2, 1.35], [v3(0, 0, 0), 14, -Math.PI / 2, 1.35], [v3(0, 0, 0), 19, -Math.PI / 2, 1.35]];
+const CAM_P = [[v3(0, -0.6, 0), 27, -Math.PI / 2 - 0.3, 1.02], [v3(0, 0, 0), 13, -Math.PI / 2, 1.35], [v3(0, 0, 0), 15, -Math.PI / 2, 1.35], [v3(0, 0, 0), 14, -Math.PI / 2, 1.35], [v3(0, 0, 0), 19, -Math.PI / 2, 1.35]];
 const SC = 1.7, NS = 120, NT = 64, ISO = 0.25;
 function cloudPaths(P, k) {
   const ya = -P.d / 2, yb = P.d / 2, wa = lerp(1, P.wa, k), wb = lerp(1, P.wb, k), sa = lerp(P.sa, P.sa1, k), sb = P.sb;
@@ -516,13 +536,14 @@ function buildBond() {
   sweep(); setGlow(); for (const k in NP) delete NP[k]; if (glow) glow.intensity = 0.35;
   // 전기 음성도 막대
   NP.bars = ENT.map(([s, p, c]) => { const en = ELM[s].en, h = en * 1.7, x = (c - 3) * 2.3, z = (2.5 - p) * 2.4, m = box(1.55, h, 1.55, v3(x, h / 2 - 3, z), M(enCol(en), { e: 0.25, s: 0.4 }), INFO.enbar); tag(`${s} ${en.toFixed(1)}`, win(0, 8, () => v3(x, h - 2.4, z)), "val"); return m; });
-  NP.base = box(17, 0.2, 10.6, v3(0, -3.1, 0), M("#24364f", { e: 0.2, s: 0.2 }));
-  tag("주기 →", win(0, 8, () => v3(-9.8, -3, -4)), "dim"); tag("족 →", win(0, 8, () => v3(8.6, -3, -6.4)), "dim");
+  NP.base = box(17, 0.2, 10.6, v3(0, -3.1, 0.2), M("#24364f", { e: 0.2, s: 0.2 }));
+  [1, 2, 3, 4].forEach((p) => tag(`${p}주기`, win(0, 8, () => v3(-9.6, -3, (2.5 - p) * 2.4)), "dim"));
+  [[0, "1족"], [1, "2족"], [2, "13족"], [3, "14족"], [4, "15족"], [5, "16족"], [6, "17족"]].forEach(([c, n]) => tag(n, win(0, 8, () => v3((c - 3) * 2.3, -3.2, -5.4)), "dim"));
   // 결합
   NP.A = ball(1, V.Zero(), atomMat("H"), "", 40); NP.B = ball(1, V.Zero(), atomMat("H"), "", 40);
   NP.e = ball(0.34, V.Zero(), emat("#bff4ff"), null, 16);
   NP.si = -1; NP.k = -1;
-  NP.tF = tag("", () => (NP.si >= 1 ? v3(0, 4.2, 0) : null), "hot big");
+  NP.tF = tag("", () => (NP.si >= 1 ? v3(0, 3.3, 0) : null), "hot big");
   NP.tA = tag("", () => (NP.si >= 1 && NP.k > 0.5 ? NP.A.position.add(v3(0, 2.6, 0)) : null), "big");
   NP.tB = tag("", () => (NP.si >= 1 && NP.k > 0.5 ? NP.B.position.add(v3(0, 3.0, 0)) : null), "big");
   NP.eA = tag("", () => (NP.si >= 1 ? NP.A.position.add(v3(0, -2.7, 0)) : null), "dim");
@@ -558,24 +579,26 @@ function graphBond(t, i) {
     const A = axes(g, W, Hh, L, R, T, Bm, -0.4, 6.4, 0, 4.3, [[0, "1"], [1, "2"], [2, "13"], [3, "14"], [4, "15"], [5, "16"], [6, "17족"]], [[0, "0"], [1, "1"], [2, "2"], [3, "3"], [4, "4"]], null, null);
     [[2, "#7fe7ff", "2주기"], [3, "#ffb347", "3주기"], [4, "#c77dff", "4주기"]].forEach(([p, col, nm], j) => {
       const row = ENT.filter((e) => e[1] === p); g.strokeStyle = col; g.lineWidth = 3; g.beginPath(); row.forEach(([s, , c], k) => { const x = A.X(c), y = A.Y(ELM[s].en); k ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
-      row.forEach(([s, , c]) => { g.fillStyle = col; g.beginPath(); g.arc(A.X(c), A.Y(ELM[s].en), 5, 0, 2 * Math.PI); g.fill(); if (p === 2) { g.fillStyle = "#dfe8f5"; g.font = `13px ${F}`; g.textAlign = "center"; g.fillText(s, A.X(c), A.Y(ELM[s].en) - 10); } });
-      g.textAlign = "left"; g.font = `15px ${F}`; g.fillStyle = col; g.fillText("━ " + nm, 14 + j * 90, 52);
+      row.forEach(([s, , c]) => { g.fillStyle = col; g.beginPath(); g.arc(A.X(c), A.Y(ELM[s].en), 5, 0, 2 * Math.PI); g.fill(); if (p === 2) { g.fillStyle = "#dfe8f5"; g.font = `19px ${F}`; g.textAlign = "center"; g.fillText(s, A.X(c), A.Y(ELM[s].en) - 10); } });
+      g.textAlign = "left"; g.font = `19px ${F}`; g.fillStyle = col; g.fillText("━ " + nm, 14 + j * 110, 54);
     });
-    g.fillStyle = "#fff"; g.beginPath(); g.arc(A.X(0), A.Y(2.1), 5, 0, 2 * Math.PI); g.fill(); g.font = `13px ${F}`; g.fillText("H", A.X(0) + 8, A.Y(2.1) - 6);
-    g.font = `19px ${F}`; g.fillStyle = "#dfe8f5"; g.fillText("전기 음성도의 주기성", 14, 28); return;
+    g.fillStyle = "#fff"; g.beginPath(); g.arc(A.X(0), A.Y(2.1), 5, 0, 2 * Math.PI); g.fill(); g.font = `19px ${F}`; g.fillText("H", A.X(0) + 8, A.Y(2.1) - 6);
+    g.font = `22px ${F}`; g.fillStyle = "#dfe8f5"; g.fillText("전기 음성도의 주기성", 14, 28); return;
   }
   // 이온 결합 성격: 1 − e^{−Δ²/4} (폴링의 어림식)
   const A = axes(g, W, Hh, L, R, T, Bm, 0, 3.3, 0, 100, [[0, "0"], [1, "1"], [2, "2"], [3, "3"]], [[0, "0"], [50, "50%"], [100, "100%"]], "전기 음성도 차 Δ", null);
   const gr = g.createLinearGradient(L, 0, R, 0); gr.addColorStop(0, "rgba(92,220,138,.35)"); gr.addColorStop(0.45, "rgba(255,200,90,.25)"); gr.addColorStop(1, "rgba(255,77,64,.35)"); g.fillStyle = gr; g.fillRect(L, Bm - 14, R - L, 14);
   curve(g, (x) => 100 * (1 - Math.exp(-x * x / 4)), 0, 3.3, A.X, A.Y, "#7fe7ff", 3);
-  [[1, "H₂", 0], [2, "HCl", 0.9], [3, "HF", 1.9], [4, "NaCl", 2.1]].forEach(([k, n, d]) => { const y = 100 * (1 - Math.exp(-d * d / 4)), on = k === i; g.fillStyle = on ? "#ffe066" : "#a9b9cc"; g.beginPath(); g.arc(A.X(d), A.Y(y), on ? 8 : 5, 0, 2 * Math.PI); g.fill(); g.font = `${on ? "bold 15" : "13"}px ${F}`; g.textAlign = "center"; g.fillText(`${n} ${Math.round(y)}%`, A.X(d), A.Y(y) - 14); });
-  g.textAlign = "left"; g.font = `13px ${F}`; g.fillStyle = "#a9b9cc"; g.fillText("← 무극성 공유", L + 4, T + 14); g.textAlign = "center"; g.fillText("극성 공유", A.X(1.5), T + 14); g.textAlign = "right"; g.fillText("이온 결합 →", R - 4, T + 14);
-  g.textAlign = "left"; g.font = `19px ${F}`; g.fillStyle = "#dfe8f5"; g.fillText("이온 결합 성격 (폴링의 어림식)", 14, 28); g.font = `14px ${F}`; g.fillStyle = "#7fe7ff"; g.fillText("━ 1 − e^(−Δ²/4)   경계는 뚜렷하지 않다", 14, 52);
+  [[1, "H₂", 0], [2, "HCl", 0.9], [3, "HF", 1.9], [4, "NaCl", 2.1]].forEach(([k, n, d]) => { const y = 100 * (1 - Math.exp(-d * d / 4)), on = k === i; g.fillStyle = on ? "#ffe066" : "#a9b9cc"; g.beginPath(); g.arc(A.X(d), A.Y(y), on ? 8 : 5, 0, 2 * Math.PI); g.fill(); g.font = `${on ? "bold 20" : "18"}px ${F}`; const lo = n === "NaCl"; g.textAlign = lo ? "left" : "center"; g.fillText(`${n} ${Math.round(y)}%`, A.X(d) + (lo ? 12 : 0), A.Y(y) + (lo ? 26 : -14)); });
+  g.textAlign = "left"; g.font = `19px ${F}`; g.fillStyle = "#a9b9cc"; g.fillText("← 무극성 공유", L + 4, T + 14); g.textAlign = "center"; g.fillText("극성 공유", A.X(1.5), T + 14); g.textAlign = "right"; g.fillText("이온 결합 →", R - 4, T + 14);
+  g.textAlign = "left"; g.font = `22px ${F}`; g.fillStyle = "#dfe8f5"; g.fillText("이온 결합 성격 (폴링의 어림식)", 14, 28); g.font = `19px ${F}`; g.fillStyle = "#7fe7ff"; g.fillText("━ 1 − e^(−Δ²/4)   경계는 뚜렷하지 않다", 14, 54);
 }
 
 // ═════════════════════════ ⑤ 분자의 극성 ═════════════════════════
 const NM = {};
-const KD = 2.0;   // 전기 음성도 차 1 → 화살표 길이
+const KD = 2.2;   // 전기 음성도 차 1 → 화살표 길이
+// 한 쌍 안에서는 같은 비율. 차가 작은 쌍(C–Cl, C–H)은 화살표가 원자에 묻히지 않게 조금 키운다
+const kdOf = (si) => { let mx = 0; MPAIR[si].forEach((P) => { const sp = P.sp(), ec = ELM[sp.atoms[0].s].en; sp.bonds.forEach((b) => { mx = Math.max(mx, Math.abs(ELM[sp.atoms[b.b].s].en - ec)); }); }); return Math.max(KD, 1.6 / mx); };
 const tet = (cs, up, low) => central(cs, [{ s: up, d: v3(0, 1, 0) }, ...[90, 210, 330].map((p) => ({ s: low, d: sph(TET, p) }))]);
 const MPAIR = [
   [{ f: "CO₂", sp: () => central("C", [{ s: "O", d: v3(-1, 0, 0), o: 2 }, { s: "O", d: v3(1, 0, 0), o: 2 }]) }, { f: "H₂O", sp: () => central("O", [{ s: "H", d: H2O_B[0] }, { s: "H", d: H2O_B[1] }], [{ d: LP_F }, { d: LP_B }]) }],
@@ -606,7 +629,7 @@ function buildMpol() {
   });
   // 전기장
   NM.fld = new B.TransformNode("fld", scene);
-  NM.pl = [-1, 1].map((s) => { const mat = own("pl" + s, s < 0 ? "#ff6b6b" : "#6bb8ff", 0.08); const m = box(0.35, 10, 7, v3(9.8 * s, 0, 0), mat, INFO.plate); m.parent = NM.fld; return { m, mat }; });
+  NM.pl = [-1, 1].map((s) => { const mat = keep(own("pl" + s, s < 0 ? "#ff6b6b" : "#6bb8ff", 0.08)); const m = box(0.35, 10, 7, v3(9.8 * s, 0, 0), mat, INFO.plate); m.parent = NM.fld; return { m, mat }; });
   NM.sg = []; [-1, 1].forEach((s) => [-3, 0, 3].forEach((y) => { const p = B.MeshBuilder.CreatePlane("sg", { size: 1.1 }, scene); p.material = signMat(s < 0 ? "+" : "−", s < 0 ? "#ff8a8a" : "#8ac8ff"); p.position.set(9.8 * s - 0.4 * s, y, -3.6); p.isPickable = false; noGlow(p); p.parent = NM.fld; NM.sg.push(p); }));
   NM.fl = [-3, 0, 3].flatMap((y) => [-1.8, 1.8].map((z) => { const m = cyl(0.06, 19, v3(0, y, z), emat("#7fe7ff", 0.35), null, { rz: Math.PI / 2, tess: 8 }); m.parent = NM.fld; return m; }));
   NM.O = new Dyn(sphereM(24), NW, "#ffffff", INFO.water, atomMat("O")); NM.H = new Dyn(sphereM(18), NW * 2, "#ffffff", INFO.water, atomMat("H"));
@@ -637,14 +660,16 @@ function updMpol(t, dt) {
   [NM.O, NM.H].forEach((d) => d.m.setEnabled(NM.mode === 1)); NM.str.forEach((s) => s.d.m.setEnabled(NM.mode === 2));
   if (NM.mode === 0) {
     const tau = t - ST_M[si].t0, w = smooth(1, 2.2, tau), mv = smooth(3, 5.2, tau), r = smooth(5.6, 6.8, tau); NM.mv = mv; NM.r = r;
+    const kd = kdOf(si);
     NM.side.forEach((o, k) => {
       const P = MPAIR[si][k], sp = P.sp(); o.mv.set(sp, 1 - 0.6 * mv);
       if (o.tF.el.textContent !== P.f) o.tF.el.textContent = P.f;
       o.sym.forEach((tg, j) => { const a = sp.atoms[j]; const s = a ? a.s : ""; if (tg.el.textContent !== s) tg.el.textContent = s; });
       const C = o.mv.world(V.Zero()), ec = ELM[sp.atoms[0].s].en; let cum = new V();
       sp.bonds.forEach((b, j) => {
-        const l = sp.atoms[b.b], dir = l.p.normalizeToNew(), v = dir.scale((ELM[l.s].en - ec) * KD), Lw = o.mv.world(l.p);
-        const mid = V.Center(C, Lw).add(perpView(dir).scale(0.7)), a0 = mid.subtract(v.scale(0.5)), a1 = C.add(cum).add(perpView(dir).scale(0.12 * j));
+        const l = sp.atoms[b.b], dir = l.p.normalizeToNew(), v = dir.scale((ELM[l.s].en - ec) * kd), Lw = o.mv.world(l.p);
+        const prev = j ? sp.atoms[sp.bonds[j - 1].b].p.normalizeToNew() : null, anti = prev && V.Dot(prev, dir) < -0.9;   // 정반대 화살표는 옆으로 조금 비켜 그린다
+        const mid = V.Center(C, Lw).add(perpView(dir).scale(0.7)), a0 = mid.subtract(v.scale(0.5)), a1 = C.add(cum).add(anti ? perpView(dir).scale(0.5) : V.Zero());
         const a = V.Lerp(a0, a1, mv); o.ar[j].place(a, a.add(v), w); cum = cum.add(v);
       });
       for (let j = sp.bonds.length; j < 4; j++) o.ar[j].hide();
@@ -683,14 +708,14 @@ function graphMpol(t, i) {
   if (i <= 3) {
     const A = axes(g, W, Hh, L, R, T, Bm, 0, 8, 0, 2.1, [], [[0, "0"], [1, "1"], [2, "2 D"]], null, null);
     DIP.forEach(([n, mu], k) => { const on = Math.floor(k / 2) === i, x = A.X(k + 0.5) - 18; g.fillStyle = on ? (mu > 0 ? "#ff9a5a" : "#7fe7ff") : "rgba(160,185,210,.3)"; g.fillRect(x, A.Y(mu), 36, A.Y(0) - A.Y(mu) + (mu === 0 ? 0 : 0)); if (mu === 0) { g.fillRect(x, A.Y(0) - 3, 36, 3); }
-      g.fillStyle = on ? "#fff" : "#7c8ea4"; g.font = `${on ? "bold " : ""}13px ${F}`; g.textAlign = "center"; g.fillText(n, A.X(k + 0.5), Bm + 24); g.fillText(mu ? mu.toFixed(2) : "0", A.X(k + 0.5), A.Y(mu) - 8); });
-    g.textAlign = "left"; g.font = `19px ${F}`; g.fillStyle = "#dfe8f5"; g.fillText("분자의 쌍극자 모멘트 (단위 D, 디바이)", 14, 28); g.font = `14px ${F}`; g.fillStyle = "#a9b9cc"; g.fillText("0이면 무극성 분자, 0보다 크면 극성 분자", 14, 52); return;
+      g.fillStyle = on ? "#fff" : "#7c8ea4"; g.font = `${on ? "bold " : ""}18px ${F}`; g.textAlign = "center"; g.fillText(n, A.X(k + 0.5), Bm + 24); g.fillText(mu ? mu.toFixed(2) : "0", A.X(k + 0.5), A.Y(mu) - 8); });
+    g.textAlign = "left"; g.font = `22px ${F}`; g.fillStyle = "#dfe8f5"; g.fillText("분자의 쌍극자 모멘트 (단위 D, 디바이)", 14, 28); g.font = `19px ${F}`; g.fillStyle = "#a9b9cc"; g.fillText("0이면 무극성 분자, 0보다 크면 극성 분자", 14, 54); return;
   }
   const A = axes(g, W, Hh, L, R, T, Bm, 0, 6, -200, 40, [], [[-200, "−200"], [-150, "−150"], [-100, "−100"], [-50, "−50"], [0, "0 °C"]], null, null);
   BPT.forEach(([n, mw, bp, pol], k) => { const x = A.X(k + 0.5) - 20; g.fillStyle = pol ? "#ff9a5a" : "#7fe7ff"; const y0 = A.Y(-200); g.fillRect(x, A.Y(bp), 40, y0 - A.Y(bp));
-    g.fillStyle = "#fff"; g.font = `bold 14px ${F}`; g.textAlign = "center"; g.fillText(bp + "°", x + 20, A.Y(bp) - 8); g.fillStyle = "#dfe8f5"; g.font = `14px ${F}`; g.fillText(n, A.X(k + 0.5), Bm + 22); g.fillStyle = "#7c8ea4"; g.font = `12px ${F}`; g.fillText(mw, A.X(k + 0.5), Bm + 40); });
-  g.textAlign = "left"; g.font = `19px ${F}`; g.fillStyle = "#dfe8f5"; g.fillText("분자량이 비슷할 때 끓는점", 14, 28);
-  g.font = `14px ${F}`; g.fillStyle = "#7fe7ff"; g.fillText("■ 무극성", 14, 52); g.fillStyle = "#ff9a5a"; g.fillText("■ 극성", 100, 52); g.fillStyle = "#7c8ea4"; g.fillText("아래 숫자: 분자량", 180, 52);
+    g.fillStyle = "#fff"; g.font = `bold 19px ${F}`; g.textAlign = "center"; g.fillText(bp + "°", x + 20, A.Y(bp) - 8); g.fillStyle = "#dfe8f5"; g.font = `19px ${F}`; g.fillText(n, A.X(k + 0.5), Bm + 22); g.fillStyle = "#7c8ea4"; g.font = `19px ${F}`; g.fillText(mw, A.X(k + 0.5), Bm + 46); });
+  g.textAlign = "left"; g.font = `22px ${F}`; g.fillStyle = "#dfe8f5"; g.fillText("분자량이 비슷할 때 끓는점", 14, 28);
+  g.font = `19px ${F}`; g.fillStyle = "#7fe7ff"; g.fillText("■ 무극성", 14, 54); g.fillStyle = "#ff9a5a"; g.fillText("■ 극성", 118, 54); g.fillStyle = "#7c8ea4"; g.fillText("아래 숫자: 분자량", 205, 54);
 }
 
 // ═════════════════════════ 설명(누른 것) ═════════════════════════
@@ -776,7 +801,7 @@ const TABS = {
         <tr><td>5 심화</td><td>삼각쌍뿔 (PCl₅)</td><td>시소형 (SF₄)</td><td>T자형 (ClF₃)</td><td>직선형 (XeF₂)</td></tr>
         <tr><td>6 심화</td><td>정팔면체 (SF₆)</td><td>사각뿔 (BrF₅)</td><td>평면 사각형 (XeF₄)</td><td></td></tr></table>
         <p style="font-size:12.5px">고등학교 화학 Ⅰ은 전자쌍 4개까지 다룬다. 5개 이상은 심화 내용이다.</p></section>
-      ${eqCard("이렇게 센다", [[H`\text{전자쌍 수} = \text{결합한 원자 수} + \text{비공유 전자쌍 수}`, "다중 결합도 1로 센다"], [H`\text{AX}_m\text{E}_n`, "A: 중심 원자, X: 결합한 원자 m개, E: 비공유 전자쌍 n개"]])}
+      ${eqCard("이렇게 센다", [[H`\text{전자쌍 수} = \text{결합한 원자 수} + \text{비공유 전자쌍 수}`, "중심 원자 둘레에서 센다. 다중 결합도 1로 센다"], [H`\text{AX}_m\text{E}_n`, "A: 중심 원자, X: 결합한 원자 m개, E: 비공유 전자쌍 n개"]])}
       ${selCard}` },
   bondp: { name: "④ 결합의 극성", unit: "s", build: buildBond, update: updBond, dur: 40, stages: ST_P, cam: CAM_P[0], onStage: (i) => camTo(...CAM_P[i]), graph: graphBond,
     ui: (t, i) => hlRows("ptab", i, (s) => s),
@@ -800,7 +825,7 @@ const TABS = {
       ${selCard}` },
   mpol: { name: "⑤ 분자의 극성", unit: "s", build: buildMpol, update: updMpol, dur: 50, stages: ST_M, cam: CAM_M[0], onStage: (i) => camTo(...CAM_M[i]), graph: graphMpol,
     ui: (t, i) => hlRows("mtab", i, (s) => s),
-    meter: () => { const i = stageIdx(TL.t); if (i > 3) return ["분자", i === 4 ? "H₂O (극성)" : "H₂O | CCl₄"]; const s = NM.side; return ["쌍극자의 합", `${s[0].sum > 0.05 ? "≠ 0" : "0"} | ${s[1].sum > 0.05 ? "≠ 0" : "0"}`]; },
+    meter: () => { const i = stageIdx(TL.t); if (i > 3) return ["분자", i === 4 ? "H₂O (극성)" : "H₂O · CCl₄"]; const s = NM.side; const P = MPAIR[i] || MPAIR[0], z = (o) => (o.sum > 0.05 ? "≠ 0" : "= 0"); return ["쌍극자의 합", `${P[0].f} ${z(s[0])} · ${P[1].f} ${z(s[1])}`]; },
     panel: () => `<section class="card"><h2>분자의 극성</h2>
       <p>분자 전체의 극성은 결합 쌍극자(화살표)를 모두 <b>벡터로 더해</b> 정한다. 합이 0이면 <b>무극성 분자</b>, 0이 아니면 <b>극성 분자</b>이다. 같은 극성 결합이 있어도 분자 모양에 따라 결과가 달라진다.</p>${lg([["#7fe7ff", "결합 쌍극자"], ["#ffd84a", "합(분자의 쌍극자)"], ["#b98cff", "비공유 전자쌍"]])}</section>
       <section class="card"><h3>그래프</h3><canvas id="graph" class="gr" width="500" height="400"></canvas></section>
@@ -816,7 +841,7 @@ const TABS = {
         <tr><td>끓는점(분자량 비슷)</td><td>높다</td><td>낮다</td></tr>
         <tr><td>잘 섞이는 용매</td><td>극성 용매(물)</td><td>무극성 용매(헥세인)</td></tr></table></section>
       <section class="card"><h3>관련된 사실</h3>
-        ${fact("전자레인지", "전자레인지의 마이크로파(약 2.45 GHz)는 1초에 24억 번 방향이 바뀌는 전기장이다. 극성인 물 분자가 이 방향을 따라 돌며 이웃 분자와 부딪혀 음식이 데워진다.")}
+        ${fact("전자레인지", "전자레인지의 마이크로파(2.45 GHz)는 1초에 약 24억 5천만 번 진동하는 전기장이다. 극성인 물 분자가 이 방향을 따라 돌며 이웃 분자와 부딪혀 음식이 데워진다.")}
         ${fact("비누와 세제", "비누 분자는 한쪽은 극성(물과 친함), 다른 쪽은 긴 무극성 탄화수소(기름과 친함)이다. 기름때를 무극성 쪽이 감싸고 극성 쪽이 물을 향해 씻겨 나간다.")}
         ${fact("‘비슷한 것이 비슷한 것을 녹인다’", "극성 물질은 극성 용매에, 무극성 물질은 무극성 용매에 잘 녹는다. 설탕은 물에, 아이오딘은 헥세인에 잘 녹는다.")}
         ${fact("끓는점이 높은 까닭", "극성 분자 사이에는 δ+와 δ−가 서로 끌어당기는 힘(쌍극자–쌍극자 힘)이 더 작용한다. 분자를 떼어 내려면 에너지가 더 필요해 끓는점이 높다.")}
